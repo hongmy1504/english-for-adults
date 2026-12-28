@@ -682,10 +682,23 @@
   /* ================= Markdown Renderer ================= */
   function inlineMd(text) {
     let s = esc(text);
+    // blank lines wrapped in backticks -> clean underline
+    s = s.replace(/`_{3,}`/g, '<span class="blank-line">&nbsp;</span>');
+    // backtick inline code/IPA -> clean Segoe UI pill (no raw ` characters)
+    s = s.replace(/`([^`\n]+)`/g, '<span class="inline-hl">$1</span>');
     // bold then italic
     s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/(^|[^*])\*([^*\n]+?)\*/g, '$1<em>$2</em>');
+    // remove any stray unmatched backtick
+    s = s.replace(/`/g, '');
     return s;
+  }
+
+  function formatGrammarTitle(h) {
+    let t = String(h || 'Ngữ pháp trọng tâm').trim();
+    t = t.replace(/^Ngữ pháp trọng tâm\s*\(Core Grammar:\s*(.+)\)$/i, 'Ngữ pháp trọng tâm: $1');
+    t = t.replace(/^Ngữ pháp trọng tâm\s*\(Core Grammar\)$/i, 'Ngữ pháp trọng tâm');
+    return t;
   }
 
   function mdToHtml(md, opts) {
@@ -1005,8 +1018,8 @@
 
     main.innerHTML = `
       <section class="hero-card">
-        <h1>Welcome to English for Adults (A1–C2)</h1>
-        <p>Trọn bộ <strong>${CATALOG.totalUnits} bài học</strong> và <strong>${CATALOG.totalWords.toLocaleString()} từ vựng trong ngữ cảnh</strong> (tối thiểu 60 từ/bài, mở rộng đến 100 từ/bài) — kèm phát âm tiếng Anh US/UK, flashcards, quiz, xếp câu, điền từ, hội thoại, bài đọc 15+ câu và đáp án tiếng Việt ẩn-tới-khi-bấm.</p>
+        <h1>Chào mừng đến với English for Adults (A1–C2)</h1>
+        <p>Trọn bộ <strong>${CATALOG.totalUnits} bài học</strong> và <strong>${CATALOG.totalWords.toLocaleString()} từ vựng trong ngữ cảnh</strong> (tối thiểu 60 từ/bài, mở rộng đến 100 từ/bài) — kèm phát âm tiếng Anh US/UK, flashcards, quiz, ghép câu, điền từ, hội thoại đóng vai, bài đọc 15+ câu và đáp án tiếng Việt ẩn-tới-khi-bấm.</p>
         <div class="hero-actions">
           <button class="btn btn-primary" id="resumeBtn">▶ ${doneCount > 0 ? 'Tiếp tục' : 'Bắt đầu'} Unit ${lastU.id}: ${esc(lastU.fiTitle)}</button>
           <button class="btn btn-green" id="openPlacementBtn">🎯 Kiểm tra trình độ (A1–C2)</button>
@@ -1019,23 +1032,23 @@
       <section class="stats-grid">
         <div class="stat-card">
           <div class="stat-val">${doneCount} / ${CATALOG.totalUnits}</div>
-          <div class="stat-lbl">Units Completed (${pct}%)</div>
+          <div class="stat-lbl">Bài đã hoàn thành (${pct}%)</div>
         </div>
         <div class="stat-card">
           <div class="stat-val green">${masteredCount.toLocaleString()}</div>
-          <div class="stat-lbl">Words Mastered (of ${CATALOG.totalWords.toLocaleString()})</div>
+          <div class="stat-lbl">Từ đã thuộc (trên ${CATALOG.totalWords.toLocaleString()})</div>
         </div>
         <div class="stat-card">
           <div class="stat-val orange">${CATALOG.totalUnits * 6}</div>
-          <div class="stat-lbl">Standard ↔ Natural Patterns</div>
+          <div class="stat-lbl">Mẫu câu Chuẩn ↔ Tự nhiên</div>
         </div>
         <div class="stat-card">
           <div class="stat-val">${CATALOG.totalUnits}</div>
-          <div class="stat-lbl">Dialogues, Readings &amp; Answer Keys</div>
+          <div class="stat-lbl">Hội thoại, Bài đọc &amp; Đáp án</div>
         </div>
       </section>
 
-      <h2 style="margin:0 0 12px;color:var(--blue-deep);font-size:18px;">Choose a CEFR Stage</h2>
+      <h2 style="margin:0 0 12px;color:var(--blue-deep);font-size:18px;">Chọn chặng trình độ (CEFR)</h2>
       <section class="stages-grid">
         ${CATALOG.stages.map(s => {
           const stUnits = CATALOG.units.filter(u => u.stage === s.num);
@@ -1049,8 +1062,8 @@
               <h3>${esc(s.title)}</h3>
               <p>${esc(s.desc)}</p>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
-                <span style="font-size:12.5px;color:var(--green);font-weight:600;">${stDone}/${s.unitCount} completed</span>
-                <button class="btn btn-sm btn-primary" data-open-stage="${s.num}" data-first="${s.firstUnit}">Open Stage ${s.num}</button>
+                <span style="font-size:12.5px;color:var(--green);font-weight:600;">${stDone}/${s.unitCount} đã xong</span>
+                <button class="btn btn-sm btn-primary" data-open-stage="${s.num}" data-first="${s.firstUnit}">Mở Stage ${s.num}</button>
               </div>
             </div>
           `;
@@ -1427,30 +1440,30 @@
           <div class="unit-badges">
             <span class="badge">Stage ${u.stage}</span>
             <span class="badge badge-orange">${esc(u.cefr)}</span>
-            <span class="badge badge-green">90 Words</span>
+            <span class="badge badge-green">${totalW} từ vựng</span>
           </div>
           <div class="unit-nav-btns">
-            <button type="button" class="btn btn-sm" id="prevUnitBtn" ${u.id <= 1 ? 'disabled' : ''}>← Prev</button>
-            <button type="button" class="btn btn-sm" id="nextUnitBtn" ${u.id >= CATALOG.totalUnits ? 'disabled' : ''}>Next →</button>
+            <button type="button" class="btn btn-sm" id="prevUnitBtn" ${u.id <= 1 ? 'disabled' : ''}>← Bài trước</button>
+            <button type="button" class="btn btn-sm" id="nextUnitBtn" ${u.id >= CATALOG.totalUnits ? 'disabled' : ''}>Bài sau →</button>
             <button type="button" class="btn btn-sm ${done ? 'btn-green' : 'btn-primary'}" id="toggleCompleteBtn">
-              ${done ? '✓ Completed' : 'Mark Complete'}
+              ${done ? '✓ Đã hoàn thành' : 'Đánh dấu hoàn thành'}
             </button>
           </div>
         </div>
-        <h1>Unit ${u.id}: ${esc(u.fiTitle)} <button type="button" class="tts-btn" id="speakTitleBtn" title="Listen to unit title">🔊</button></h1>
+        <h1>Unit ${u.id}: ${esc(u.fiTitle)} <button type="button" class="tts-btn" id="speakTitleBtn" title="Nghe tên bài">🔊</button></h1>
         <div class="en-sub">${esc(u.enTitle)}</div>
         <div class="unit-progress-wrap">
           <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
-          <span><strong>${mastered}/${totalW}</strong> words mastered (${pct}%)</span>
+          <span>Đã thuộc <strong>${mastered}/${totalW}</strong> từ (${pct}%)</span>
         </div>
       </header>
 
       <nav class="unit-tabs" role="tablist">
-        <button type="button" class="unit-tab ${currentTab === 'learn' ? 'active' : ''}" data-tab="learn">📖 Learn &amp; Grammar</button>
-        <button type="button" class="unit-tab ${currentTab === 'vocab' ? 'active' : ''}" data-tab="vocab">🖼️ Vocabulary (${totalW})</button>
-        <button type="button" class="unit-tab ${currentTab === 'games' ? 'active' : ''}" data-tab="games">🎮 Practice Games</button>
-        <button type="button" class="unit-tab ${currentTab === 'dialogue' ? 'active' : ''}" data-tab="dialogue">💬 Dialogue &amp; Reading</button>
-        <button type="button" class="unit-tab ${currentTab === 'exercises' ? 'active' : ''}" data-tab="exercises">✍️ Exercises &amp; Key</button>
+        <button type="button" class="unit-tab ${currentTab === 'learn' ? 'active' : ''}" data-tab="learn">📖 Kiến thức &amp; Ngữ pháp</button>
+        <button type="button" class="unit-tab ${currentTab === 'vocab' ? 'active' : ''}" data-tab="vocab">🗂️ Từ vựng (${totalW})</button>
+        <button type="button" class="unit-tab ${currentTab === 'games' ? 'active' : ''}" data-tab="games">⚡ Ôn tập nhanh</button>
+        <button type="button" class="unit-tab ${currentTab === 'dialogue' ? 'active' : ''}" data-tab="dialogue">🎧 Hội thoại &amp; Bài đọc</button>
+        <button type="button" class="unit-tab ${currentTab === 'exercises' ? 'active' : ''}" data-tab="exercises">✍️ Bài tập &amp; Đáp án</button>
       </nav>
 
       <div id="tabPanel"></div>
@@ -1501,7 +1514,7 @@
 
     const pitfallsHtml = (u.grammarPitfalls && u.grammarPitfalls.length)
       ? `<div class="table-scroll"><table>
-          <thead><tr><th>#</th><th>Trap</th><th>Wrong</th><th>Right</th><th>Reason</th></tr></thead>
+          <thead><tr><th>#</th><th>Lỗi hay mắc</th><th>Câu sai</th><th>Câu đúng</th><th>Lý do ngắn gọn</th></tr></thead>
           <tbody>${u.grammarPitfalls.map(p => `
             <tr>
               <td><strong>${esc(p.num)}</strong></td>
@@ -1518,12 +1531,12 @@
       <div class="pattern-card">
         ${p.tag ? `<div class="pattern-tag">${esc(p.tag)}</div>` : ''}
         <div class="pattern-row">
-          <span class="pattern-fi"><strong>Standard:</strong> ${inlineMd(p.kirjakieli)}</span>
-          <button type="button" class="tts-btn" data-speak="${esc(p.kirjakieli)}">🔊 Listen</button>
+          <span class="pattern-fi"><strong>Chuẩn:</strong> ${inlineMd(p.kirjakieli)}</span>
+          <button type="button" class="tts-btn" data-speak="${esc(p.kirjakieli)}">🔊 Nghe</button>
         </div>
         <div class="pattern-row">
-          <span class="pattern-puhe"><strong>Natural Spoken:</strong> ${inlineMd(p.puhekieli)}</span>
-          <button type="button" class="tts-btn" data-speak="${esc(p.puhekieli)}">🔊 Spoken</button>
+          <span class="pattern-puhe"><strong>Tự nhiên:</strong> ${inlineMd(p.puhekieli)}</span>
+          <button type="button" class="tts-btn" data-speak="${esc(p.puhekieli)}">🔊 Tự nhiên</button>
         </div>
         <div class="pattern-en">🇻🇳 ${inlineMd(p.english)}</div>
       </div>
@@ -1531,31 +1544,31 @@
 
     panel.innerHTML = `
       <section class="card card-blue">
-        <h2>1. Objectives &amp; Spiral Warm-Up</h2>
+        <h2>1. Mục tiêu &amp; Khởi động ôn bài</h2>
         <ul class="checklist" style="margin-bottom:16px;">${objHtml}</ul>
         ${warmupHtml ? `
-          <h3>5-Minute Warm-Up Review</h3>
+          <h3>Ôn nhanh 5 phút</h3>
           <div class="md-body"><ol>${warmupHtml}</ol></div>
           ${warmupAns ? `
-            <button type="button" class="btn btn-sm btn-green" id="toggleWarmupAnsBtn">Show Warm-Up Answers</button>
+            <button type="button" class="btn btn-sm btn-green" id="toggleWarmupAnsBtn">Xem đáp án Khởi động</button>
             <div id="warmupAnsBox" class="answer-drawer hidden md-body">${mdToHtml(warmupAns)}</div>
           ` : ''}
         ` : ''}
       </section>
 
       <section class="card">
-        <h2>2. ${esc(u.grammarHeading || 'Core Grammar')}</h2>
+        <h2>2. ${inlineMd(formatGrammarTitle(u.grammarHeading || 'Ngữ pháp trọng tâm'))}</h2>
         <div class="md-body">${mdToHtml(u.grammarMd)}</div>
       </section>
 
       ${pitfallsHtml ? `
       <section class="card card-orange">
-        <h2>⚠️ Common Grammar Pitfalls</h2>
+        <h2>⚠️ Lỗi ngữ pháp thường gặp</h2>
         <div class="md-body">${pitfallsHtml}</div>
       </section>` : ''}
 
       <section class="card card-green">
-        <h2>3. Mẫu câu giao tiếp cốt lõi (Standard ↔ Natural Spoken)</h2>
+        <h2>3. Mẫu câu giao tiếp cốt lõi (Chuẩn ↔ Tự nhiên)</h2>
         <div class="pattern-grid">${patternsHtml}</div>
       </section>
     `;
@@ -1572,7 +1585,7 @@
     if (wBtn && wBox) {
       wBtn.addEventListener('click', () => {
         const hidden = wBox.classList.toggle('hidden');
-        wBtn.textContent = hidden ? 'Show Warm-Up Answers' : 'Hide Warm-Up Answers';
+        wBtn.textContent = hidden ? 'Xem đáp án Khởi động' : 'Ẩn đáp án Khởi động';
       });
     }
 
@@ -1597,7 +1610,7 @@
 
     const vpHtml = (u.vocabPitfalls && u.vocabPitfalls.length)
       ? `<div class="table-scroll"><table>
-          <thead><tr><th>#</th><th>Confusable Words</th><th>Key Distinction</th><th>Example</th></tr></thead>
+          <thead><tr><th>#</th><th>Cặp từ dễ nhầm</th><th>Điểm khác biệt</th><th>Ví dụ phân biệt</th></tr></thead>
           <tbody>${u.vocabPitfalls.map(p => `
             <tr>
               <td><strong>${esc(p.num)}</strong></td>
@@ -1613,24 +1626,24 @@
       <div class="vocab-toolbar">
         <div class="filter-pills">
           ${[
-            ['all', `All (${all.length})`],
-            ['core', `Core (${(u.coreVocab || []).filter(x => x.cat === 'core').length})`],
-            ['collocation', `Phrases (${(u.coreVocab || []).filter(x => x.cat === 'collocation').length})`],
-            ['puhekieli', `Spoken (${(u.coreVocab || []).filter(x => x.cat === 'puhekieli').length})`],
-            ['glossary', `Glossary (${(u.glossary || []).length})`],
-            ['unmastered', 'Unmastered']
+            ['all', `Tất cả (${all.length})`],
+            ['core', `Cốt lõi (${(u.coreVocab || []).filter(x => x.cat === 'core').length})`],
+            ['collocation', `Cụm từ (${(u.coreVocab || []).filter(x => x.cat === 'collocation').length})`],
+            ['puhekieli', `Tự nhiên (${(u.coreVocab || []).filter(x => x.cat === 'puhekieli').length})`],
+            ['glossary', `Mở rộng (${(u.glossary || []).length})`],
+            ['unmastered', 'Chưa thuộc']
           ].map(([k, lbl]) => `<button type="button" class="pill-btn ${vocabCatFilter === k ? 'active' : ''}" data-cat="${k}">${lbl}</button>`).join('')}
         </div>
-        <input type="search" class="vocab-search" id="vocabSearchInput" placeholder="Filter words in this unit..." value="${esc(vocabQuery)}">
+        <input type="search" class="vocab-search" id="vocabSearchInput" placeholder="Lọc từ trong bài này..." value="${esc(vocabQuery)}">
       </div>
 
       ${filtered.length === 0
-        ? `<div class="card"><p style="margin:0;color:var(--muted);">No words match your current filter. Try switching to <strong>All</strong> or clearing the search box.</p></div>`
+        ? `<div class="card"><p style="margin:0;color:var(--muted);">Không có từ nào khớp bộ lọc. Hãy chọn <strong>Tất cả</strong> hoặc xóa từ khóa tìm kiếm.</p></div>`
         : `<div class="vocab-grid" id="vocabGrid">
             ${filtered.map(item => {
               const mk = `${u.id}:${item.n}`;
               const mastered = !!state.masteredWords[mk];
-              const catBadge = item.cat === 'puhekieli' ? 'Spoken' : item.cat === 'collocation' ? 'Phrase' : item.cat === 'glossary' ? 'Glossary' : 'Core';
+              const catBadge = item.cat === 'puhekieli' ? 'Tự nhiên' : item.cat === 'collocation' ? 'Cụm từ' : item.cat === 'glossary' ? 'Mở rộng' : 'Cốt lõi';
               return `
                 <article class="vocab-card ${mastered ? 'mastered' : ''}" data-vn="${item.n}">
                   <div class="vocab-top">
@@ -1653,13 +1666,13 @@
                   ` : ''}
                   <div class="vocab-actions">
                     <div class="vocab-btns">
-                      <button type="button" class="tts-btn" data-speak="${esc(item.word)}">🔊 Word</button>
-                      ${item.example ? `<button type="button" class="tts-btn" data-speak="${esc(item.example)}">🔊 Sent.</button>` : ''}
-                      <button type="button" class="btn btn-sm" data-photo="${item.n}" title="Fetch optional free photo from Wikipedia">📷 Photo</button>
+                      <button type="button" class="tts-btn" data-speak="${esc(item.word)}">🔊 Từ</button>
+                      ${item.example ? `<button type="button" class="tts-btn" data-speak="${esc(item.example)}">🔊 Câu</button>` : ''}
+                      <button type="button" class="btn btn-sm" data-photo="${item.n}" title="Tải ảnh minh họa miễn phí từ Wikipedia">📷 Ảnh</button>
                     </div>
                     <label class="master-check">
                       <input type="checkbox" data-master="${mk}" ${mastered ? 'checked' : ''}>
-                      <span>${mastered ? 'Mastered' : 'Know it'}</span>
+                      <span>${mastered ? 'Đã thuộc' : 'Chưa thuộc'}</span>
                     </label>
                   </div>
                 </article>
@@ -1670,7 +1683,7 @@
 
       ${vpHtml ? `
       <section class="card card-orange">
-        <h2>⚠️ Common Vocabulary Pitfalls</h2>
+        <h2>⚠️ Từ dễ nhầm lẫn</h2>
         <div class="md-body">${vpHtml}</div>
       </section>` : ''}
     `;
@@ -1712,7 +1725,7 @@
         saveState();
         const card = cb.closest('.vocab-card');
         if (card) card.classList.toggle('mastered', cb.checked);
-        cb.nextElementSibling.textContent = cb.checked ? 'Mastered' : 'Know it';
+        cb.nextElementSibling.textContent = cb.checked ? 'Đã thuộc' : 'Chưa thuộc';
         // Update header bar & sidebar silently
         const totalW = (u.coreVocab.length + u.glossary.length) || 90;
         const m = getMasteredCountForUnit(u.id, totalW);
@@ -1720,7 +1733,7 @@
         const fill = document.querySelector('.unit-header .progress-fill');
         const txt = document.querySelector('.unit-progress-wrap span');
         if (fill) fill.style.width = `${p}%`;
-        if (txt) txt.innerHTML = `<strong>${m}/${totalW}</strong> words mastered (${p}%)`;
+        if (txt) txt.innerHTML = `Đã thuộc <strong>${m}/${totalW}</strong> từ (${p}%)`;
         renderUnitList();
       });
     });
@@ -1730,10 +1743,10 @@
   function renderGamesTab(panel, u) {
     panel.innerHTML = `
       <div class="game-modes">
-        <button type="button" class="game-mode-btn ${currentGame === 'flashcards' ? 'active' : ''}" data-game="flashcards">🃏 Visual Flashcards</button>
-        <button type="button" class="game-mode-btn ${currentGame === 'quiz' ? 'active' : ''}" data-game="quiz">🎧 Listening &amp; Picture Quiz</button>
-        <button type="button" class="game-mode-btn ${currentGame === 'builder' ? 'active' : ''}" data-game="builder">🧩 Sentence Builder</button>
-        <button type="button" class="game-mode-btn ${currentGame === 'cloze' ? 'active' : ''}" data-game="cloze">⌨️ Cloze Typing Drill</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'flashcards' ? 'active' : ''}" data-game="flashcards">🃏 Thẻ từ Flashcards</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'quiz' ? 'active' : ''}" data-game="quiz">🎧 Trắc nghiệm Nghe &amp; Nghĩa</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'builder' ? 'active' : ''}" data-game="builder">🧩 Ghép câu</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'cloze' ? 'active' : ''}" data-game="cloze">⌨️ Điền từ vào chỗ trống</button>
       </div>
       <div id="gameStage" class="card"></div>
     `;
@@ -2132,16 +2145,16 @@
       <section class="card card-blue">
         <div class="dialogue-toolbar">
           <div>
-            <h2 style="margin:0;">5.1 Dialogue: ${esc(u.dialogueTitle || 'Conversation')}</h2>
+            <h2 style="margin:0;">5.1 Hội thoại: ${esc(u.dialogueTitle || 'Hội thoại')}</h2>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             <select id="rolePlaySel" class="btn btn-sm" title="Chế độ đóng vai 2 chiều">
               <option value="all">🎭 Nghe cả 2 vai</option>
               ${speakers.map(sp => `<option value="${esc(sp)}">🎭 Tôi đóng vai ${esc(sp)}</option>`).join('')}
             </select>
-            <button type="button" class="btn btn-sm btn-primary" id="playFullDialogueBtn">▶ Play Dialogue</button>
-            <button type="button" class="btn btn-sm btn-orange hidden" id="stopDialogueBtn">⏹ Stop</button>
-            <span class="shadow-checks">Shadow:
+            <button type="button" class="btn btn-sm btn-primary" id="playFullDialogueBtn">▶ Nghe hội thoại</button>
+            <button type="button" class="btn btn-sm btn-orange hidden" id="stopDialogueBtn">⏹ Dừng</button>
+            <span class="shadow-checks">Đọc đuổi:
               ${[0, 1, 2].map(i => `<label><input type="checkbox" data-shadow="${dShadowKey}" data-si="${i}" ${dChecks[i] ? 'checked' : ''}>×${i + 1}</label>`).join('')}
             </span>
           </div>
@@ -2180,10 +2193,10 @@
 
       <section class="card card-green">
         <div class="dialogue-toolbar">
-          <h2 style="margin:0;">5.2 Reading: ${esc(u.readingTitle || 'Passage')}</h2>
+          <h2 style="margin:0;">5.2 Bài đọc: ${esc(u.readingTitle || 'Bài đọc')}</h2>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             <button type="button" class="btn btn-sm btn-primary" id="playReadingBtn">🔊 Nghe cả bài (tô sáng câu)</button>
-            <span class="shadow-checks">Read:
+            <span class="shadow-checks">Đọc to:
               ${[0, 1, 2].map(i => `<label><input type="checkbox" data-shadow="${rShadowKey}" data-si="${i}" ${rChecks[i] ? 'checked' : ''}>×${i + 1}</label>`).join('')}
             </span>
           </div>
@@ -2311,8 +2324,8 @@
       return `
         <section class="card">
           <div class="exercise-card-head">
-            <h3>${esc(ex.title)}</h3>
-            ${ansMd ? `<button type="button" class="btn btn-sm btn-green" data-toggle-ans="${idx}">Show Answer Key</button>` : ''}
+            <h3>${inlineMd(ex.title)}</h3>
+            ${ansMd ? `<button type="button" class="btn btn-sm btn-green" data-toggle-ans="${idx}">Xem đáp án</button>` : ''}
           </div>
           <div class="md-body">${mdToHtml(ex.bodyMd, { interactiveBlanks: true, draftPrefix: `${u.id}:ex${idx}` })}</div>
           ${ansMd ? `<div class="answer-drawer hidden md-body" id="ansBox_${idx}">${mdToHtml(ansMd)}</div>` : ''}
@@ -2327,7 +2340,7 @@
 
     panel.innerHTML = `
       <div class="char-bar">
-        <span><strong>Mẹo làm bài:</strong> Tự điền trước rồi bấm <em>Show Answer</em> để tự kiểm tra (6 phần &times; 10 câu = 60 điểm).</span>
+        <span><strong>Mẹo làm bài:</strong> Tự điền trước rồi bấm <em>Xem đáp án</em> để tự kiểm tra (6 phần &times; 10 câu = 60 điểm).</span>
         <span style="margin-left:auto;color:var(--muted);font-size:12px;">Câu trả lời đang gõ tự động lưu trên trình duyệt.</span>
       </div>
 
@@ -2336,19 +2349,19 @@
       ${(!ansList.length && fallbackAns) ? `
         <section class="card card-green">
           <div class="exercise-card-head">
-            <h3>Complete Unit Answer Key</h3>
-            <button type="button" class="btn btn-sm btn-green" id="toggleFullAnsBtn">Show Answer Key</button>
+            <h3>Đáp án đầy đủ</h3>
+            <button type="button" class="btn btn-sm btn-green" id="toggleFullAnsBtn">Xem đáp án</button>
           </div>
           <div class="answer-drawer hidden md-body" id="fullAnsBox">${mdToHtml(fallbackAns)}</div>
         </section>
       ` : ''}
 
       <section class="card card-blue">
-        <h2>7. Tự đánh giá (Self-Assessment) &amp; Lịch ôn tập</h2>
+        <h2>7. Tự đánh giá &amp; Lịch ôn tập</h2>
         <ul class="checklist" style="margin-bottom:14px;">${selfCheckHtml}</ul>
         ${u.scoreLine ? `<p style="font-size:13.5px;color:var(--muted);margin:0 0 12px;">${inlineMd(u.scoreLine)}</p>` : ''}
         <button type="button" class="btn ${state.completedUnits[u.id] ? 'btn-green' : 'btn-primary'}" id="bottomCompleteBtn">
-          ${state.completedUnits[u.id] ? '✓ Unit Completed' : '✓ Mark Unit Complete'}
+          ${state.completedUnits[u.id] ? '✓ Đã hoàn thành bài' : '✓ Đánh dấu hoàn thành bài'}
         </button>
       </section>
     `;
@@ -2386,7 +2399,7 @@
         const box = document.getElementById(`ansBox_${btn.dataset.toggleAns}`);
         if (!box) return;
         const hidden = box.classList.toggle('hidden');
-        btn.textContent = hidden ? 'Show Answer Key' : 'Hide Answer Key';
+        btn.textContent = hidden ? 'Xem đáp án' : 'Ẩn đáp án';
       });
     });
 
@@ -2395,7 +2408,7 @@
     if (fBtn && fBox) {
       fBtn.addEventListener('click', () => {
         const h = fBox.classList.toggle('hidden');
-        fBtn.textContent = h ? 'Show Answer Key' : 'Hide Answer Key';
+        fBtn.textContent = h ? 'Xem đáp án' : 'Ẩn đáp án';
       });
     }
 
