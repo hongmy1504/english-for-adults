@@ -1145,7 +1145,7 @@
         ${(window.EFA_PRO && !isPro && window.EFA_CONFIG) ? `
           <div>
             <div class="cozy-sale-pill">
-              <span>🎁 <strong>8 bài học thử miễn phí</strong> · Mở khóa trọn bộ 140 bài + 12 PDF chỉ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ</strong> / ${esc(window.EFA_CONFIG.PLAN_LABEL || '1 năm')}</span>
+              <span>🎁 <strong>${(window.EFA_CONFIG.FREE_UNITS || []).length} bài học thử miễn phí</strong> · Mở khóa trọn bộ 140 bài + 12 PDF chỉ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ</strong> / ${esc(window.EFA_CONFIG.PLAN_LABEL || '1 năm')}</span>
               <button type="button" class="btn btn-sm btn-orange" id="heroUpgradeBtn">👑 Mở khóa PRO</button>
             </div>
           </div>

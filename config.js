@@ -7,8 +7,15 @@ window.EFA_CONFIG = {
   // Đặt false nếu muốn mở miễn phí toàn bộ 140 bài
   FREEMIUM_ENABLED: true,
 
-  // 8 bài học thử miễn phí tiêu biểu từ A1 đến C2 (phễu hút khách cực mạnh)
-  FREE_UNITS: [1, 2, 36, 71, 77, 117, 121, 139],
+  // 36 bài học thử miễn phí (6 bài tiêu biểu mỗi chặng A1 → C2)
+  FREE_UNITS: [
+    1, 2, 3, 8, 14, 19,
+    21, 24, 31, 36, 37, 40,
+    46, 53, 55, 56, 69, 71,
+    76, 77, 79, 85, 95, 97,
+    101, 108, 109, 111, 113, 117,
+    121, 122, 127, 131, 135, 139
+  ],
 
   // Giá bán gói 1 năm (Web 140 bài + 12 cuốn PDF 1.618 trang)
   PRICE_VND: 300000,
