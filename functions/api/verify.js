@@ -27,7 +27,9 @@ function makeChecksum(body, salt) {
 
 function isValidFormat(raw, salt) {
   const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (!clean.startsWith('EFA') || clean.length !== 15) return false;
+  const is1Y = clean.startsWith('EFA');
+  const isLT = clean.startsWith('EFL');
+  if ((!is1Y && !isLT) || clean.length !== 15) return false;
   const body = clean.slice(0, 11);
   const sig = clean.slice(11, 15);
   return makeChecksum(body, salt) === sig;
@@ -49,25 +51,27 @@ export async function onRequestPost(context) {
   }
 
   const nowMs = Date.now();
-  let expiresAt = new Date(nowMs + SUBSCRIPTION_DAYS * 86400000).toISOString();
+  const norm = code.replace(/[^A-Z0-9]/g, '');
+  const lifetime = norm.startsWith('EFL');
+  let expiresAt = lifetime ? null : new Date(nowMs + SUBSCRIPTION_DAYS * 86400000).toISOString();
 
   // Optional KV revocation / single-use / 1-year expiry tracking when LICENSES_KV is bound
   if (env && env.LICENSES_KV) {
-    const norm = code.replace(/[^A-Z0-9]/g, '');
     const record = await env.LICENSES_KV.get(norm, { type: 'json' });
     if (record && record.revoked) {
       return Response.json({ ok: false, error: 'Mã kích hoạt đã bị thu hồi.' }, { status: 200 });
     }
-    if (record && record.expiresAt && nowMs > Date.parse(record.expiresAt)) {
+    if (!lifetime && record && record.expiresAt && nowMs > Date.parse(record.expiresAt)) {
       return Response.json({ ok: false, error: 'Mã kích hoạt đã hết hạn sử dụng (1 năm).' }, { status: 200 });
     }
     if (record && record.maxUses && (record.uses || 0) >= record.maxUses) {
       return Response.json({ ok: false, error: 'Mã đã đạt giới hạn thiết bị sử dụng.' }, { status: 200 });
     }
-    if (record && record.expiresAt) {
+    if (!lifetime && record && record.expiresAt) {
       expiresAt = record.expiresAt;
     }
     const nextRec = Object.assign({ createdAt: new Date(nowMs).toISOString() }, record || {}, {
+      lifetime,
       expiresAt,
       uses: ((record && record.uses) || 0) + 1,
       lastUsedAt: new Date(nowMs).toISOString()
@@ -75,5 +79,5 @@ export async function onRequestPost(context) {
     await env.LICENSES_KV.put(norm, JSON.stringify(nextRec));
   }
 
-  return Response.json({ ok: true, code, expiresAt });
+  return Response.json({ ok: true, code, lifetime, expiresAt });
 }

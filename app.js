@@ -18,6 +18,7 @@
     ttsRate: 1,
     ttsEngine: 'online-us',
     sfxEnabled: true,
+    darkMode: false,
     streak: 0,
     lastStudyDate: '',
     dismissedVoiceBanner: false
@@ -1132,11 +1133,18 @@
         <p class="cozy-tagline">Chọn cấp độ, chạm một thẻ bài — học nhẹ nhàng từng bước nhỏ mỗi ngày.</p>
         <div class="cozy-tools-row">
           <button class="btn btn-primary" id="resumeBtn">▶ ${doneCount > 0 ? 'Tiếp tục' : 'Bắt đầu'} Unit ${lastU.id}</button>
+          <button class="btn btn-orange" id="openSwipeBtn">👆 Quẹt 3 phút${(window.EFA_STUDIO && window.EFA_STUDIO.getSrsStats().dueCount > 0) ? ` (${window.EFA_STUDIO.getSrsStats().dueCount})` : ''}</button>
+          <button class="btn" id="openAudioBtn">🎧 Nghe rảnh tay</button>
           <button class="btn btn-green" id="openPlacementBtn">🎯 Test trình độ</button>
-          <button class="btn" id="openCheatsheetBtn">⚡ Tủ công sở 3s</button>
-          <button class="btn btn-orange" id="openPitfallBtn">🩺 Sửa lỗi Vietlish</button>
-          <button class="btn" id="openCertBtn">🏆 Chứng nhận</button>
           ${state.streak > 0 ? `<span class="streak-pill">🔥 ${state.streak} ngày</span>` : ''}
+        </div>
+        <div class="cozy-tools-row" style="margin-top:-4px;">
+          <button class="btn btn-sm" id="openIpaBtn">🗣️ 44 âm IPA</button>
+          <button class="btn btn-sm" id="openGrammarRefBtn">⚡ 12 Thì &amp; Bất quy tắc</button>
+          <button class="btn btn-sm" id="openStoriesBtn">📖 Truyện song ngữ</button>
+          <button class="btn btn-sm" id="openCheatsheetBtn">⚡ Tủ công sở 3s</button>
+          <button class="btn btn-sm" id="openPitfallBtn">🩺 695 lỗi Vietlish</button>
+          <button class="btn btn-sm" id="openCertBtn">🏆 Chứng nhận</button>
         </div>
         <div class="cozy-mini-stats">
           <span class="mini-stat-pill">Đã xong <strong>${doneCount}/${CATALOG.totalUnits}</strong> bài (${pct}%)</span>
@@ -1145,7 +1153,7 @@
         ${(window.EFA_PRO && !isPro && window.EFA_CONFIG) ? `
           <div>
             <div class="cozy-sale-pill">
-              <span>🎁 <strong>${(window.EFA_CONFIG.FREE_UNITS || []).length} bài học thử miễn phí</strong> · Mở khóa trọn bộ 140 bài + 12 PDF chỉ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ</strong> / ${esc(window.EFA_CONFIG.PLAN_LABEL || '1 năm')}</span>
+              <span>🎁 <strong>${(window.EFA_CONFIG.FREE_UNITS || []).length} bài học thử miễn phí</strong> · Mở khóa trọn bộ 140 bài + 12 PDF chỉ từ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ/năm</strong> hoặc <strong>${Number(window.EFA_CONFIG.LIFETIME_PRICE_VND || 499000).toLocaleString('vi-VN')}đ trọn đời</strong></span>
               <button type="button" class="btn btn-sm btn-orange" id="heroUpgradeBtn">👑 Mở khóa PRO</button>
             </div>
           </div>
@@ -1223,9 +1231,41 @@
       `}
     `;
 
+    function makeStudioHooks() {
+      return {
+        onBack: renderDashboard,
+        stopAudio: () => { stopSpeaking(); stopRecording(); if (window.EFA_STUDIO) window.EFA_STUDIO.stopAutoPlayer(); },
+        speak: (t, b) => speakFi(t, b),
+        speakSeq: (t, cb) => speakFi(t, null, cb, true),
+        getLastUnitId: () => state.lastUnitId || 1,
+        loadStageByUnit: async (uid) => {
+          const meta = CATALOG.units.find(x => x.id === Number(uid)) || CATALOG.units[0];
+          return loadStage(meta.stage);
+        },
+        markMastered: (key, val) => {
+          state.masteredWords[key] = !!val;
+          saveState();
+          renderUnitList();
+        },
+        recordStudyActivity,
+        playTone,
+        onProChange: () => { syncProBtn(); renderUnitList(); }
+      };
+    }
+
     document.getElementById('resumeBtn').addEventListener('click', () => openUnit(lastU.id));
     document.getElementById('openPlacementBtn').addEventListener('click', () => renderPlacementTestView());
     document.getElementById('openPitfallBtn').addEventListener('click', () => renderPitfallClinicView('all'));
+    const swBtn = document.getElementById('openSwipeBtn');
+    if (swBtn && window.EFA_STUDIO) swBtn.addEventListener('click', () => window.EFA_STUDIO.renderQuickSwipeView(document.getElementById('mainContent'), makeStudioHooks()));
+    const auBtn = document.getElementById('openAudioBtn');
+    if (auBtn && window.EFA_STUDIO) auBtn.addEventListener('click', () => window.EFA_STUDIO.renderAudioPlayerView(document.getElementById('mainContent'), makeStudioHooks()));
+    const ipaBtn = document.getElementById('openIpaBtn');
+    if (ipaBtn && window.EFA_STUDIO) ipaBtn.addEventListener('click', () => window.EFA_STUDIO.renderIpaView(document.getElementById('mainContent'), makeStudioHooks()));
+    const grBtn = document.getElementById('openGrammarRefBtn');
+    if (grBtn && window.EFA_STUDIO) grBtn.addEventListener('click', () => window.EFA_STUDIO.renderGrammarRefView(document.getElementById('mainContent'), makeStudioHooks()));
+    const stBtn = document.getElementById('openStoriesBtn');
+    if (stBtn && window.EFA_STUDIO) stBtn.addEventListener('click', () => window.EFA_STUDIO.renderStoriesView(document.getElementById('mainContent'), makeStudioHooks()));
     document.getElementById('openCheatsheetBtn').addEventListener('click', () => {
       if (!window.EFA_PRO) return;
       stopSpeaking(); stopRecording();
@@ -1658,6 +1698,7 @@
             <span class="badge badge-green">${totalW} từ vựng</span>
           </div>
           <div class="unit-nav-btns">
+            <button type="button" class="btn btn-sm" id="unitAudioBtn" title="Nghe rảnh tay toàn bộ từ vựng bài này">🎧 Nghe rảnh tay</button>
             <button type="button" class="btn btn-sm" id="prevUnitBtn" ${u.id <= 1 ? 'disabled' : ''}>← Bài trước</button>
             <button type="button" class="btn btn-sm" id="nextUnitBtn" ${u.id >= CATALOG.totalUnits ? 'disabled' : ''}>Bài sau →</button>
             <button type="button" class="btn btn-sm ${done ? 'btn-green' : 'btn-primary'}" id="toggleCompleteBtn">
@@ -1686,6 +1727,26 @@
 
     document.getElementById('prevUnitBtn').addEventListener('click', () => openUnit(u.id - 1, currentTab));
     document.getElementById('nextUnitBtn').addEventListener('click', () => openUnit(u.id + 1, currentTab));
+    const uAudioBtn = document.getElementById('unitAudioBtn');
+    if (uAudioBtn && window.EFA_STUDIO) {
+      uAudioBtn.addEventListener('click', () => {
+        window.EFA_STUDIO.renderAudioPlayerView(document.getElementById('mainContent'), {
+          onBack: () => openUnit(u.id, currentTab),
+          stopAudio: () => { stopSpeaking(); stopRecording(); window.EFA_STUDIO.stopAutoPlayer(); },
+          speak: (t, b) => speakFi(t, b),
+          speakSeq: (t, cb) => speakFi(t, null, cb, true),
+          getLastUnitId: () => u.id,
+          loadStageByUnit: async (uid) => {
+            const meta = CATALOG.units.find(x => x.id === Number(uid)) || CATALOG.units[0];
+            return loadStage(meta.stage);
+          },
+          markMastered: (k, val) => { state.masteredWords[k] = !!val; saveState(); },
+          recordStudyActivity,
+          playTone,
+          onProChange: () => { syncProBtn(); renderUnitList(); }
+        }, u.id);
+      });
+    }
     document.getElementById('speakTitleBtn').addEventListener('click', (e) => speakFi(u.fiTitle, e.currentTarget));
     document.getElementById('toggleCompleteBtn').addEventListener('click', () => {
       state.completedUnits[u.id] = !state.completedUnits[u.id];
@@ -2049,6 +2110,11 @@
     panel.querySelectorAll('[data-master]').forEach(cb => {
       cb.addEventListener('change', () => {
         state.masteredWords[cb.dataset.master] = cb.checked;
+        if (window.EFA_STUDIO) {
+          const vn = parseInt(cb.dataset.master.split(':')[1], 10);
+          const it = all.find(x => x.n === vn);
+          if (it) window.EFA_STUDIO.recordSrsReview({ key: cb.dataset.master, word: it.word, meaning: it.meaning, example: it.example, sentenceEn: it.sentenceEn, stems: it.stems, unitId: u.id }, cb.checked);
+        }
         saveState();
         const card = cb.closest('.vocab-card');
         if (card) card.classList.toggle('mastered', cb.checked);
@@ -2177,6 +2243,9 @@
     });
 
     document.getElementById('fcAgainBtn').addEventListener('click', () => {
+      if (window.EFA_STUDIO) {
+        window.EFA_STUDIO.recordSrsReview({ key: `${u.id}:${card.n}`, word: card.word, meaning: card.meaning, example: card.example, sentenceEn: card.sentenceEn, stems: card.stems, unitId: u.id }, false);
+      }
       // Re-insert 3 cards later
       const current = fcState.queue.splice(fcState.idx, 1)[0];
       const insertAt = Math.min(fcState.queue.length, fcState.idx + 3);
@@ -2189,6 +2258,9 @@
 
     document.getElementById('fcGotItBtn').addEventListener('click', () => {
       state.masteredWords[`${u.id}:${card.n}`] = true;
+      if (window.EFA_STUDIO) {
+        window.EFA_STUDIO.recordSrsReview({ key: `${u.id}:${card.n}`, word: card.word, meaning: card.meaning, example: card.example, sentenceEn: card.sentenceEn, stems: card.stems, unitId: u.id }, true);
+      }
       saveState();
       renderUnitList();
       fcState.idx = (fcState.idx + 1) % fcState.queue.length;
@@ -2917,6 +2989,42 @@
         const label = engineSel.options[engineSel.selectedIndex].text;
         showToast(`Audio engine: ${label}`);
       });
+    }
+
+    const themeBtn = document.getElementById('themeToggle');
+    if (themeBtn) {
+      const applyTheme = () => {
+        document.body.classList.toggle('dark-mode', !!state.darkMode);
+        themeBtn.textContent = state.darkMode ? '☀️' : '🌙';
+      };
+      applyTheme();
+      themeBtn.addEventListener('click', () => {
+        state.darkMode = !state.darkMode;
+        saveState();
+        applyTheme();
+        showToast(state.darkMode ? 'Đã bật chế độ tối dịu mắt 🌙' : 'Đã bật chế độ sáng ấm ☀️');
+      });
+    }
+
+    // PWA Install Prompt & Service Worker registration
+    let deferredInstallPrompt = null;
+    const pwaBtn = document.getElementById('pwaInstallBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (pwaBtn) pwaBtn.classList.remove('hidden');
+    });
+    if (pwaBtn) {
+      pwaBtn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        try { await deferredInstallPrompt.userChoice; } catch (_) {}
+        deferredInstallPrompt = null;
+        pwaBtn.classList.add('hidden');
+      });
+    }
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
     const sfxBtn = document.getElementById('sfxToggle');

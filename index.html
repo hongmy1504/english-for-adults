@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#FFFBF2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="English A1–C2">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
   <title>English for Adults — Interactive Course (A1–C2 · 140 Units)</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -44,6 +50,8 @@
           <option value="1.15">1.15&times; Fast</option>
         </select>
       </label>
+      <button id="themeToggle" class="icon-btn" title="Chế độ nằm giường (Sáng/Tối)" aria-label="Toggle dark mode">🌙</button>
+      <button id="pwaInstallBtn" class="btn btn-sm hidden" title="Cài lên màn hình chính như App">📲 Cài App</button>
       <button id="sfxToggle" class="icon-btn" title="Bật/tắt âm thanh phản hồi nhẹ" aria-label="Toggle sound effects">🔔</button>
       <button id="proStatusBtn" class="btn btn-sm btn-orange" title="Mở khóa trọn bộ 140 Units + PDF">👑 Nâng cấp PRO</button>
       <div id="overallPill" class="progress-pill" title="Completed units">0 / 140</div>
@@ -74,7 +82,9 @@
   <script src="config.js"></script>
   <script src="data/catalog.js"></script>
   <script src="data/placement.js"></script>
+  <script src="data/studio-reference.js"></script>
   <script src="pro-features.js"></script>
+  <script src="studio-features.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -49,9 +49,15 @@
     return out;
   }
 
+  function isLifetimeCode(raw) {
+    return String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').startsWith('EFL');
+  }
+
   function verifyCodeLocal(raw) {
     const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (!clean.startsWith('EFA') || clean.length !== 15) return false;
+    const is1Y = clean.startsWith('EFA');
+    const isLT = clean.startsWith('EFL');
+    if ((!is1Y && !isLT) || clean.length !== 15) return false;
     const salt = cfg().LICENSE_SALT || 'HONGMY-EFA2026-PRO-9482';
     return checksum4(clean.slice(0, 11), salt) === clean.slice(11, 15);
   }
@@ -62,6 +68,7 @@
 
   function getExpiryMs(lic) {
     if (!lic) return 0;
+    if (lic.lifetime || isLifetimeCode(lic.code)) return 0; // never expires
     if (lic.expiresAt) {
       const parsed = Date.parse(lic.expiresAt);
       if (!isNaN(parsed)) return parsed;
@@ -74,6 +81,7 @@
   }
 
   function formatExpiryVi(lic) {
+    if (lic && (lic.lifetime || isLifetimeCode(lic.code))) return 'Trọn đời (Vĩnh viễn) ♾️';
     const expMs = getExpiryMs(lic);
     return expMs ? new Date(expMs).toLocaleDateString('vi-VN') : '';
   }
@@ -82,6 +90,7 @@
     const clean = String(raw || '').trim().toUpperCase();
     const endpoint = cfg().VERIFY_ENDPOINT;
     let serverExpiresAt = '';
+    let serverLifetime = isLifetimeCode(clean);
     if (endpoint) {
       try {
         const res = await fetch(endpoint, {
@@ -91,23 +100,25 @@
         });
         const data = await res.json();
         if (!data || !data.ok) return { ok: false, error: (data && data.error) || 'Mã kích hoạt không hợp lệ.' };
+        if (data.lifetime) serverLifetime = true;
         if (data.expiresAt) serverExpiresAt = String(data.expiresAt);
       } catch (_) {
         if (!verifyCodeLocal(clean)) return { ok: false, error: 'Không kết nối được máy chủ xác thực và mã không hợp lệ.' };
       }
     } else {
-      if (!verifyCodeLocal(clean)) return { ok: false, error: 'Mã kích hoạt chưa đúng. Vui lòng kiểm tra dạng EFA-XXXX-XXXX-XXXX.' };
+      if (!verifyCodeLocal(clean)) return { ok: false, error: 'Mã kích hoạt chưa đúng. Dạng hợp lệ: EFA-... (1 năm) hoặc EFL-... (Trọn đời).' };
     }
     const nowMs = Date.now();
-    const expiresAt = serverExpiresAt || new Date(nowMs + getSubDays() * 86400000).toISOString();
+    const expiresAt = serverLifetime ? null : (serverExpiresAt || new Date(nowMs + getSubDays() * 86400000).toISOString());
     try {
       localStorage.setItem(PRO_KEY, JSON.stringify({
         code: clean,
+        lifetime: serverLifetime,
         unlockedAt: new Date(nowMs).toISOString(),
         expiresAt: expiresAt
       }));
     } catch (_) {}
-    return { ok: true, code: clean, expiresAt: expiresAt };
+    return { ok: true, code: clean, lifetime: serverLifetime, expiresAt: expiresAt };
   }
 
   function getSavedLicense() {
@@ -118,6 +129,7 @@
     if (!cfg().FREEMIUM_ENABLED) return true;
     const lic = getSavedLicense();
     if (!lic || !lic.code || !verifyCodeLocal(lic.code)) return false;
+    if (lic.lifetime || isLifetimeCode(lic.code)) return true;
     const expMs = getExpiryMs(lic);
     if (expMs && Date.now() > expMs) return false;
     return true;
@@ -133,11 +145,11 @@
     return Number(n || 0).toLocaleString('vi-VN') + 'đ';
   }
 
-  function buildVietQrUrl(memo) {
+  function buildVietQrUrl(memo, amount) {
     const c = cfg();
     if (!c.BANK_ID || !c.ACCOUNT_NO) return '';
     return 'https://img.vietqr.io/image/' + encodeURIComponent(c.BANK_ID) + '-' + encodeURIComponent(c.ACCOUNT_NO) +
-      '-compact2.png?amount=' + encodeURIComponent(c.PRICE_VND || 300000) +
+      '-compact2.png?amount=' + encodeURIComponent(amount || c.PRICE_VND || 300000) +
       '&addInfo=' + encodeURIComponent(memo) +
       '&accountName=' + encodeURIComponent(c.ACCOUNT_NAME || '');
   }
@@ -153,11 +165,30 @@
     const unlocked = isProUnlocked();
     const savedLic = getSavedLicense();
     const expiryLabel = formatExpiryVi(savedLic);
-    const planLabel = c.PLAN_LABEL || '1 năm';
     const bankDisplay = c.BANK_ID === 'VCB' ? 'Vietcombank (VCB)' : c.BANK_ID;
-    const memo = (c.TRANSFER_PREFIX || 'EFA') + ' ' + Math.floor(1000 + Math.random() * 8999);
-    const qrUrl = buildVietQrUrl(memo);
+    const randDigits = Math.floor(1000 + Math.random() * 8999);
+    let selectedPlan = 'lifetime'; // Default best-value tier
 
+    function planMeta(p) {
+      if (p === '1y') {
+        return {
+          price: c.PRICE_VND || 300000,
+          orig: c.ORIGINAL_PRICE_VND || 699000,
+          label: c.PLAN_LABEL || '1 năm',
+          memo: (c.TRANSFER_PREFIX || 'EFA') + '1Y ' + randDigits,
+          sub: '365 ngày · ~820đ/ngày'
+        };
+      }
+      return {
+        price: c.LIFETIME_PRICE_VND || 499000,
+        orig: c.LIFETIME_ORIGINAL_PRICE_VND || 1299000,
+        label: c.LIFETIME_LABEL || 'Trọn đời',
+        memo: 'EFALT ' + randDigits,
+        sub: 'Mua 1 lần · Học cả đời ♾️'
+      };
+    }
+
+    const pm0 = planMeta(selectedPlan);
     const wrap = document.createElement('div');
     wrap.id = 'efaProModal';
     wrap.className = 'pro-modal-backdrop';
@@ -166,44 +197,55 @@
         <button type="button" class="pro-close" id="proCloseBtn" aria-label="Đóng">✕</button>
         <div class="pro-badge-top">👑 TÀI KHOẢN PRO ĐÃ KÍCH HOẠT</div>
         <h2>Bạn đã mở khóa trọn bộ 140 Units (A1–C2)!</h2>
-        <p style="color:var(--muted);margin:0 0 14px;">Toàn bộ 140 bài học, 9.401 từ vựng, 695 bẫy Vietlish, Tủ cứu nguy 3 giây, chấm điểm tự động và Chứng nhận PNG đều đang mở sẵn cho bạn.</p>
+        <p style="color:var(--muted);margin:0 0 14px;">Toàn bộ 140 bài học, 9.401 từ vựng, 44 âm IPA, 12 thì, 120 động từ bất quy tắc, 10 truyện ngắn song ngữ, 695 bẫy Vietlish và Chứng nhận PNG đều đang mở sẵn cho bạn.</p>
         ${c.PDF_BUNDLE_URL ? `<a href="${esc(c.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-green" style="width:100%;justify-content:center;margin-bottom:10px;">📥 Tải trọn bộ 12 Sách PDF (1.618 trang)</a>` : ''}
-        <div class="feedback-box ok" style="margin-bottom:10px;">Mã kích hoạt đang dùng: <strong>${esc((savedLic || {}).code || 'PRO')}</strong>${expiryLabel ? `<br>Hạn sử dụng đến: <strong>${esc(expiryLabel)}</strong>` : ''}</div>
+        <div class="feedback-box ok" style="margin-bottom:10px;">Mã kích hoạt đang dùng: <strong>${esc((savedLic || {}).code || 'PRO')}</strong>${expiryLabel ? `<br>Thời hạn: <strong>${esc(expiryLabel)}</strong>` : ''}</div>
         <button type="button" class="btn btn-primary" id="proOkDoneBtn" style="width:100%;justify-content:center;">Tiếp tục học ngay</button>
       </div>
     ` : `
       <div class="pro-modal">
         <button type="button" class="pro-close" id="proCloseBtn" aria-label="Đóng">✕</button>
-        <div class="pro-badge-top">👑 GÓI PRO ${esc(planLabel.toUpperCase())} · TIẾT KIỆM ${Math.round((1 - (c.PRICE_VND / (c.ORIGINAL_PRICE_VND || c.PRICE_VND))) * 100)}%</div>
-        <h2>${lockedUnitId ? `Unit ${lockedUnitId} nằm trong gói PRO` : `Nâng cấp Gói English for Adults PRO (${esc(planLabel)})`}</h2>
+        <div class="pro-badge-top">👑 MỞ KHÓA FULL · TIẾT KIỆM TỚI ${Math.round((1 - (pm0.price / pm0.orig)) * 100)}%</div>
+        <h2>${lockedUnitId ? `Unit ${lockedUnitId} nằm trong gói PRO` : 'Chọn gói English for Adults PRO'}</h2>
         <ul class="pro-perks">
-          <li>✅ Mở toàn bộ <strong>140 Units (A1 → C2)</strong> · <strong>9.401 từ vựng</strong> US/UK</li>
-          <li>✅ <strong>Chấm điểm tự động 60 câu/bài</strong> + lưu điểm cao nhất</li>
-          <li>✅ <strong>Tủ cứu nguy công sở 3 giây</strong> (đủ 6 chủ đề họp, STAR, đàm phán, email)</li>
+          <li>✅ Mở trọn bộ <strong>140 Units (A1 → C2)</strong> · <strong>9.401 từ vựng</strong> US/UK</li>
+          <li>✅ <strong>10 Truyện ngắn song ngữ</strong> + <strong>Tủ công sở 3s</strong> + <strong>Chấm tự động 60 câu/bài</strong></li>
           <li>✅ <strong>12 Sách PDF chất lượng in (1.618 trang)</strong> + Chứng nhận PNG có tên bạn</li>
-          <li>✅ Quyền truy cập <strong>1 năm (365 ngày)</strong> — chỉ khoảng <strong>820đ/ngày</strong>, không tự động gia hạn</li>
+          <li>✅ Học mọi lúc trên điện thoại (PWA, Offline, Nghe rảnh tay, Dark Mode)</li>
         </ul>
-        <div class="pro-price-row">
-          <span class="pro-price-now">${fmtVnd(c.PRICE_VND)}</span>
-          ${c.ORIGINAL_PRICE_VND ? `<span class="pro-price-old">${fmtVnd(c.ORIGINAL_PRICE_VND)}</span>` : ''}
-          <span class="badge badge-green">${esc(planLabel)}</span>
+
+        <div class="pro-plan-grid">
+          <button type="button" class="pro-plan-card" data-plan="1y">
+            <div class="pro-plan-title">Gói 1 năm</div>
+            <div class="pro-plan-price">${fmtVnd(c.PRICE_VND || 300000)}</div>
+            <div class="pro-plan-old">${fmtVnd(c.ORIGINAL_PRICE_VND || 699000)}</div>
+            <div class="pro-plan-sub">365 ngày · ~820đ/ngày</div>
+          </button>
+          <button type="button" class="pro-plan-card active" data-plan="lifetime">
+            <span class="pro-plan-ribbon">🔥 PHỔ BIẾN NHẤT</span>
+            <div class="pro-plan-title">Gói Trọn đời</div>
+            <div class="pro-plan-price">${fmtVnd(c.LIFETIME_PRICE_VND || 499000)}</div>
+            <div class="pro-plan-old">${fmtVnd(c.LIFETIME_ORIGINAL_PRICE_VND || 1299000)}</div>
+            <div class="pro-plan-sub">Mua 1 lần · Học cả đời ♾️</div>
+          </button>
         </div>
 
         <div class="pro-pay-grid">
           <div class="pro-qr-box">
-            ${qrUrl ? `<img src="${esc(qrUrl)}" alt="VietQR chuyển khoản" class="pro-qr-img">` : ''}
+            <img id="proQrImg" src="${esc(buildVietQrUrl(pm0.memo, pm0.price))}" alt="VietQR chuyển khoản" class="pro-qr-img">
             <div class="pro-bank-meta">
               <div><strong>Ngân hàng:</strong> ${esc(bankDisplay)}</div>
               <div><strong>STK:</strong> <code>${esc(c.ACCOUNT_NO)}</code> <button type="button" class="btn btn-sm" id="proCopyStk">Copy</button></div>
               <div><strong>Chủ TK:</strong> ${esc(c.ACCOUNT_NAME)}</div>
-              <div><strong>Nội dung CK:</strong> <code>${esc(memo)}</code> <button type="button" class="btn btn-sm" id="proCopyMemo">Copy</button></div>
+              <div><strong>Số tiền:</strong> <strong id="proAmtText" style="color:var(--green);">${fmtVnd(pm0.price)}</strong></div>
+              <div><strong>Nội dung CK:</strong> <code id="proMemoText">${esc(pm0.memo)}</code> <button type="button" class="btn btn-sm" id="proCopyMemo">Copy</button></div>
             </div>
           </div>
           <div class="pro-activate-box">
             <p style="margin:0 0 8px;font-size:13px;color:var(--muted);">${esc(c.CONTACT_NOTE)}</p>
             ${c.CONTACT_ZALO ? `<a href="${esc(c.CONTACT_ZALO)}" target="_blank" rel="noopener" class="btn btn-sm btn-green" style="width:100%;justify-content:center;margin-bottom:12px;">💬 ${esc(c.CONTACT_LABEL || 'Nhắn Zalo nhận mã')}</a>` : ''}
             <label style="font-size:12.5px;font-weight:700;display:block;margin-bottom:4px;">Đã có mã kích hoạt? Nhập tại đây:</label>
-            <input type="text" id="proCodeInput" class="pro-code-input" placeholder="EFA-XXXX-XXXX-XXXX" autocomplete="off">
+            <input type="text" id="proCodeInput" class="pro-code-input" placeholder="EFA-... hoặc EFL-..." autocomplete="off">
             <button type="button" class="btn btn-primary" id="proUnlockBtn" style="width:100%;justify-content:center;margin-top:8px;">🔓 Kích hoạt mở khóa</button>
             <div id="proCodeMsg" style="margin-top:8px;"></div>
           </div>
@@ -217,6 +259,20 @@
     const okDone = document.getElementById('proOkDoneBtn');
     if (okDone) okDone.addEventListener('click', closeModal);
 
+    wrap.querySelectorAll('[data-plan]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedPlan = btn.dataset.plan;
+        wrap.querySelectorAll('[data-plan]').forEach((b) => b.classList.toggle('active', b === btn));
+        const pm = planMeta(selectedPlan);
+        const qr = document.getElementById('proQrImg');
+        if (qr) qr.src = buildVietQrUrl(pm.memo, pm.price);
+        const amtEl = document.getElementById('proAmtText');
+        if (amtEl) amtEl.textContent = fmtVnd(pm.price);
+        const memoEl = document.getElementById('proMemoText');
+        if (memoEl) memoEl.textContent = pm.memo;
+      });
+    });
+
     const copyStk = document.getElementById('proCopyStk');
     if (copyStk) copyStk.addEventListener('click', () => {
       if (navigator.clipboard) navigator.clipboard.writeText(c.ACCOUNT_NO).catch(() => {});
@@ -224,7 +280,8 @@
     });
     const copyMemo = document.getElementById('proCopyMemo');
     if (copyMemo) copyMemo.addEventListener('click', () => {
-      if (navigator.clipboard) navigator.clipboard.writeText(memo).catch(() => {});
+      const pm = planMeta(selectedPlan);
+      if (navigator.clipboard) navigator.clipboard.writeText(pm.memo).catch(() => {});
       copyMemo.textContent = 'Đã copy!';
     });
 
@@ -237,7 +294,8 @@
         unlockBtn.textContent = 'Đang kiểm tra...';
         const res = await verifyAndActivate(inp.value);
         if (res.ok) {
-          msg.innerHTML = '<div class="feedback-box ok">🎉 Mở khóa PRO 1 năm thành công! Toàn bộ 140 Units đã sẵn sàng.</div>';
+          const msgPlan = res.lifetime ? 'Trọn đời (Vĩnh viễn) ♾️' : '1 năm (365 ngày)';
+          msg.innerHTML = `<div class="feedback-box ok">🎉 Mở khóa PRO ${msgPlan} thành công! Toàn bộ 140 Units đã sẵn sàng.</div>`;
           setTimeout(() => {
             closeModal();
             if (typeof onUnlocked === 'function') onUnlocked();
@@ -382,7 +440,7 @@
               <div style="font-size:28px;">🔒</div>
               <h3 style="margin:6px 0;">Chuyên mục này dành cho gói PRO</h3>
               <p style="color:var(--muted);margin:0 0 12px;">Mở khóa để dùng toàn bộ 6 tủ tình huống công sở + 140 Units (A1–C2) + 12 cuốn PDF.</p>
-              <button type="button" class="btn btn-orange" id="csUnlockBtn">👑 Mở khóa PRO (1 năm)</button>
+              <button type="button" class="btn btn-orange" id="csUnlockBtn">👑 Mở khóa PRO</button>
             </div>
           ` : `
             <div class="pattern-grid">

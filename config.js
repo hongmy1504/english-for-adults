@@ -7,22 +7,25 @@ window.EFA_CONFIG = {
   // Đặt false nếu muốn mở miễn phí toàn bộ 140 bài
   FREEMIUM_ENABLED: true,
 
-  // 70 bài học thử miễn phí (50% mỗi chặng A1 → C2, nửa đầu theo thứ tự học)
+  // 49 bài học thử miễn phí (35% mỗi chặng A1 → C2, theo thứ tự học)
   FREE_UNITS: [
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
-    21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
-    46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60,
-    76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88,
-    101, 102, 103, 104, 105, 106, 107, 108, 109, 110,
-    121, 122, 123, 124, 125, 126, 127, 128, 129, 130
+    1, 2, 3, 4, 5, 6, 7,
+    21, 22, 23, 24, 25, 26, 27, 28, 29,
+    46, 47, 48, 49, 50, 51, 52, 53, 54, 55,
+    76, 77, 78, 79, 80, 81, 82, 83, 84,
+    101, 102, 103, 104, 105, 106, 107,
+    121, 122, 123, 124, 125, 126, 127
   ],
 
-  // Giá bán gói 1 năm (Web 140 bài + 12 cuốn PDF 1.618 trang)
+  // 2 gói bán PRO: 1 năm (300k, mã EFA-...) & Trọn đời (499k, mã EFL-...)
   PRICE_VND: 300000,
   ORIGINAL_PRICE_VND: 699000,
   SUBSCRIPTION_DAYS: 365,
   PLAN_LABEL: '1 năm',
-  PRODUCT_NAME: 'Gói PRO 1 Năm: Web 140 Units (A1–C2) + 12 Sách PDF (1.618 trang)',
+  LIFETIME_PRICE_VND: 499000,
+  LIFETIME_ORIGINAL_PRICE_VND: 1299000,
+  LIFETIME_LABEL: 'Trọn đời',
+  PRODUCT_NAME: 'English for Adults PRO: 140 Units (A1–C2) + Studio + 12 Sách PDF (1.618 trang)',
 
   // Thông tin nhận tiền VietQR
   // Mã ngân hàng phổ biến: VCB, TCB, MB, ACB, BIDV, VPB, TPB, VIB, ICB (VietinBank)
@@ -34,7 +37,7 @@ window.EFA_CONFIG = {
   // Kênh gửi mã kích hoạt sau khi khách chuyển khoản
   CONTACT_ZALO: 'https://zalo.me/0905279584',
   CONTACT_LABEL: 'Nhắn Zalo nhận mã trong 1 phút',
-  CONTACT_NOTE: 'Sau khi chuyển khoản đúng nội dung, chụp biên lai gửi qua Zalo (0905 279 584) để nhận mã kích hoạt mở khóa PRO 1 năm (365 ngày) ngay lập tức.',
+  CONTACT_NOTE: 'Sau khi chuyển khoản đúng nội dung, chụp biên lai gửi qua Zalo (0905 279 584) để nhận mã kích hoạt PRO ngay lập tức.',
 
   // Link Google Drive / OneDrive chứa trọn bộ 12 cuốn PDF (chỉ hiện sau khi mở khóa PRO!)
   PDF_BUNDLE_URL: '',
