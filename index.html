@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>English for Adults — Interactive Course (A1–C2 · 140 Units)</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="sidebarToggle" class="icon-btn mobile-only" aria-label="Toggle unit list" title="Units">&#9776;</button>
+      <button id="brandBtn" class="brand" title="Go to course dashboard">
+        <span class="brand-flag" aria-hidden="true">EN</span>
+        <span class="brand-text">
+          <strong>English for Adults</strong>
+          <small>140 Units &middot; A1&ndash;C2 &middot; 9,401 Words</small>
+        </span>
+      </button>
+    </div>
+
+    <div class="topbar-center">
+      <div class="search-wrap">
+        <span class="search-ico" aria-hidden="true">&#128269;</span>
+        <input id="globalSearch" type="search" placeholder="Tìm trong 140 bài hoặc 9.401 từ (vd: phrasal, passive, BLUF, mitigate)..." autocomplete="off">
+        <div id="searchResults" class="search-results hidden"></div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <label class="speed-control" title="English audio accent">
+        <select id="ttsEngine" aria-label="English audio engine">
+          <option value="online-us" selected>Online US</option>
+          <option value="online-uk">Online UK</option>
+          <option value="device">Device Voice</option>
+        </select>
+      </label>
+      <label class="speed-control" title="English speech playback speed">
+        <span class="speed-ico" aria-hidden="true">&#128266;</span>
+        <select id="ttsRate" aria-label="Playback speed">
+          <option value="0.75">0.75&times; Slow</option>
+          <option value="1" selected>1.0&times; Normal</option>
+          <option value="1.15">1.15&times; Fast</option>
+        </select>
+      </label>
+      <button id="sfxToggle" class="icon-btn" title="Bật/tắt âm thanh phản hồi nhẹ" aria-label="Toggle sound effects">🔔</button>
+      <div id="overallPill" class="progress-pill" title="Completed units">0 / 140</div>
+    </div>
+  </header>
+
+  <div id="voiceBanner" class="voice-banner hidden">
+    <span><strong>Mẹo âm thanh:</strong> Không kết nối được giọng đọc online và thiết bị chưa có giọng tiếng Anh hệ thống. Hãy kết nối mạng hoặc mở bằng <strong>Microsoft Edge / Chrome</strong> để nghe phát âm tiếng Anh miễn phí!</span>
+    <button id="dismissVoiceBanner" class="btn-link" type="button">Đóng</button>
+  </div>
+
+  <div class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-stages" id="stageFilterTabs" role="tablist" aria-label="Filter by stage"></div>
+      <div class="sidebar-meta" id="sidebarMeta"></div>
+      <div class="unit-list" id="unitList"></div>
+    </aside>
+
+    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+    <main id="mainContent" class="main-content">
+      <div class="loading-state">Đang tải lộ trình 140 Units&hellip;</div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="data/catalog.js"></script>
+  <script src="data/placement.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

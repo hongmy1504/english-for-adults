@@ -1,0 +1,2481 @@
+/* English for Adults — Interactive Course App (Zero-dependency ES6) */
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'english_adults_v1';
+  const CATALOG = window.ENGLISH_CATALOG;
+  const STAGE_CACHE = window.ENGLISH_STAGES = window.ENGLISH_STAGES || {};
+  const PHOTO_CACHE = {};
+
+  const DEFAULT_STATE = {
+    lastUnitId: 1,
+    completedUnits: {},
+    masteredWords: {},
+    checkedObjectives: {},
+    shadowChecks: {},
+    exerciseDrafts: {},
+    ttsRate: 1,
+    ttsEngine: 'online-us',
+    sfxEnabled: true,
+    streak: 0,
+    lastStudyDate: '',
+    dismissedVoiceBanner: false
+  };
+
+  let state = loadState();
+  let activeStageFilter = 1;
+  let currentUnit = null;
+  let currentTab = 'learn';
+  let currentGame = 'flashcards';
+  let vocabCatFilter = 'all';
+  let vocabQuery = '';
+  let lastFocusedInput = null;
+  let dialoguePlaying = false;
+  let dialogueStopFlag = false;
+  let speakingBtn = null;
+
+  // Game states
+  let fcState = { deck: 'core', dir: 'fi-en', autoAudio: false, queue: [], idx: 0, flipped: false };
+  let quizState = { pool: [], idx: 0, score: 0, streak: 0, answered: false, total: 10, finished: false, mode: 'listen' };
+  let builderState = { items: [], idx: 0, picked: [], checked: false, ok: false };
+  let clozeState = { items: [], idx: 0, checked: false, ok: false, reveal: false };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      return Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse(raw));
+    } catch (_) {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (_) {}
+    updateOverallPill();
+  }
+
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.add('hidden'), 2000);
+  }
+
+  function stripMd(str) {
+    return String(str || '').replace(/\*\*/g, '').replace(/\*/g, '').trim();
+  }
+
+  function cleanForSpeech(str) {
+    return String(str || '')
+      .replace(/\*\*/g, '')
+      .replace(/\*/g, '')
+      .replace(/\[([^\]]+)\]/g, '$1')
+      .replace(/\s*\([^)]*VT\d[^)]*\)/gi, '')
+      .replace(/\s*\(puhek\.\)/gi, '')
+      .replace(/\s*\(adv\.\)/gi, '')
+      .replace(/\s*\/\s*/g, ', ')
+      .replace(/[☐✓→↔·]/g, ' ')
+      .replace(/_{3,}/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /* ================= Finnish TTS Engine (Dual: Online MP3 + Device) ================= */
+  let fiVoice = null;
+  let activeAudio = null;
+  let activeUtterance = null;
+  let speakSeqId = 0;
+
+  function detectVoices() {
+    if (!('speechSynthesis' in window)) return;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (voices.length === 0) return;
+    fiVoice =
+      voices.find(v => v.lang && v.lang.toLowerCase() === 'en-us' && /natural|neural|online/i.test(v.name)) ||
+      voices.find(v => v.lang && v.lang.toLowerCase() === 'en-us') ||
+      voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en')) ||
+      null;
+  }
+
+  if ('speechSynthesis' in window) {
+    detectVoices();
+    window.speechSynthesis.onvoiceschanged = detectVoices;
+  }
+
+  function showVoiceBannerIfNeeded() {
+    const banner = document.getElementById('voiceBanner');
+    if (!banner) return;
+    if (!fiVoice && !state.dismissedVoiceBanner) banner.classList.remove('hidden');
+  }
+
+  function splitIntoChunks(text, maxLen) {
+    maxLen = maxLen || 170;
+    const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return [];
+    if (cleaned.length <= maxLen) return [cleaned];
+
+    const sentences = cleaned.match(/[^.!?;]+[.!?;]*/g) || [cleaned];
+    const chunks = [];
+    let current = '';
+
+    for (let i = 0; i < sentences.length; i++) {
+      const part = sentences[i].trim();
+      if (!part) continue;
+      if ((current ? current + ' ' + part : part).length <= maxLen) {
+        current = current ? current + ' ' + part : part;
+        continue;
+      }
+      if (current) {
+        chunks.push(current);
+        current = '';
+      }
+      if (part.length <= maxLen) {
+        current = part;
+      } else {
+        // Split very long sentence at commas or spaces
+        const subParts = part.split(/([,–—]\s+)/);
+        let subBuf = '';
+        for (let j = 0; j < subParts.length; j++) {
+          const piece = subParts[j];
+          if ((subBuf + piece).length <= maxLen) {
+            subBuf += piece;
+          } else {
+            if (subBuf.trim()) chunks.push(subBuf.trim());
+            if (piece.length <= maxLen) {
+              subBuf = piece;
+            } else {
+              const words = piece.split(/\s+/);
+              subBuf = '';
+              for (let k = 0; k < words.length; k++) {
+                const w = words[k];
+                if (!w) continue;
+                if ((subBuf ? subBuf + ' ' + w : w).length <= maxLen) {
+                  subBuf = subBuf ? subBuf + ' ' + w : w;
+                } else {
+                  if (subBuf) chunks.push(subBuf);
+                  subBuf = w;
+                }
+              }
+            }
+          }
+        }
+        if (subBuf.trim()) current = subBuf.trim();
+      }
+    }
+    if (current) chunks.push(current);
+    return chunks;
+  }
+
+  function clearSpeakingUi(btn) {
+    if (btn) btn.classList.remove('speaking');
+    if (speakingBtn && (!btn || speakingBtn === btn)) {
+      speakingBtn.classList.remove('speaking');
+      speakingBtn = null;
+    }
+  }
+
+  function stopSpeaking() {
+    speakSeqId++;
+    dialogueStopFlag = true;
+    dialoguePlaying = false;
+    if (activeAudio) {
+      try {
+        activeAudio.onended = null;
+        activeAudio.onerror = null;
+        activeAudio.pause();
+        activeAudio.src = '';
+      } catch (_) {}
+      activeAudio = null;
+    }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+    activeUtterance = null;
+    if (speakingBtn) {
+      speakingBtn.classList.remove('speaking');
+      speakingBtn = null;
+    }
+    document.querySelectorAll('.bubble.speaking').forEach(b => b.classList.remove('speaking'));
+    const playBtn = document.getElementById('playFullDialogueBtn');
+    const stopBtn = document.getElementById('stopDialogueBtn');
+    if (playBtn) playBtn.classList.remove('hidden');
+    if (stopBtn) stopBtn.classList.add('hidden');
+  }
+
+  function speakWithDeviceVoice(chunks, btn, seqId, onEnd) {
+    if (!('speechSynthesis' in window)) {
+      clearSpeakingUi(btn);
+      showVoiceBannerIfNeeded();
+      showToast('Speech synthesis is not supported in this browser.');
+      if (onEnd) onEnd();
+      return;
+    }
+    if (!fiVoice) detectVoices();
+    if (!fiVoice) {
+      showVoiceBannerIfNeeded();
+      showToast('No English device voice found — try Online US/UK.');
+    }
+
+    let idx = 0;
+    function finish() {
+      if (seqId !== speakSeqId) return;
+      activeUtterance = null;
+      clearSpeakingUi(btn);
+      if (onEnd) onEnd();
+    }
+
+    function playNext() {
+      if (seqId !== speakSeqId) return;
+      if (idx >= chunks.length) {
+        finish();
+        return;
+      }
+      const chunk = chunks[idx++];
+      const utter = new SpeechSynthesisUtterance(chunk);
+      utter.lang = (state.ttsEngine === 'online-uk') ? 'en-GB' : 'en-US';
+      utter.rate = parseFloat(state.ttsRate) || 1;
+      if (fiVoice) utter.voice = fiVoice;
+      activeUtterance = utter;
+
+      utter.onend = () => {
+        if (seqId !== speakSeqId) return;
+        playNext();
+      };
+      utter.onerror = () => {
+        if (seqId !== speakSeqId) return;
+        finish();
+      };
+      try {
+        window.speechSynthesis.resume();
+        window.speechSynthesis.speak(utter);
+      } catch (_) {
+        finish();
+      }
+    }
+
+    try {
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+        setTimeout(() => {
+          if (seqId === speakSeqId) playNext();
+        }, 30);
+        return;
+      }
+    } catch (_) {}
+    playNext();
+  }
+
+  function speakWithOnlineAudio(chunks, btn, seqId, onEnd) {
+    let idx = 0;
+
+    function finish() {
+      if (seqId !== speakSeqId) return;
+      activeAudio = null;
+      clearSpeakingUi(btn);
+      if (onEnd) onEnd();
+    }
+
+    function playNext() {
+      if (seqId !== speakSeqId) return;
+      if (idx >= chunks.length) {
+        finish();
+        return;
+      }
+      const chunk = chunks[idx++];
+      const tl = (state.ttsEngine === 'online-uk') ? 'en-GB' : 'en';
+      const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + tl + '&q=' + encodeURIComponent(chunk);
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.src = url;
+      try {
+        audio.playbackRate = parseFloat(state.ttsRate) || 1;
+      } catch (_) {}
+      activeAudio = audio;
+
+      audio.onended = () => {
+        if (seqId !== speakSeqId) return;
+        playNext();
+      };
+      audio.onerror = () => {
+        if (seqId !== speakSeqId) return;
+        activeAudio = null;
+        // Fall back to device voice automatically if online audio fails (e.g. offline)
+        const remaining = chunks.slice(Math.max(0, idx - 1));
+        if (!fiVoice) showVoiceBannerIfNeeded();
+        speakWithDeviceVoice(remaining, btn, seqId, onEnd);
+      };
+
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch((err) => {
+          if (seqId !== speakSeqId) return;
+          // Autoplay block or decode failure -> fallback to device voice
+          if (err && err.name === 'AbortError') return;
+          activeAudio = null;
+          const remaining = chunks.slice(Math.max(0, idx - 1));
+          if (!fiVoice) showVoiceBannerIfNeeded();
+          speakWithDeviceVoice(remaining, btn, seqId, onEnd);
+        });
+      }
+    }
+
+    playNext();
+  }
+
+  function speakFi(text, btn, onEnd, keepDialogueState) {
+    const clean = cleanForSpeech(text);
+    if (!clean) { if (onEnd) onEnd(); return; }
+    const chunks = splitIntoChunks(clean, 170);
+    if (!chunks.length) { if (onEnd) onEnd(); return; }
+
+    // Cancel prior audio cleanly
+    const prevSeq = ++speakSeqId;
+    if (!keepDialogueState) {
+      dialogueStopFlag = true;
+      dialoguePlaying = false;
+      document.querySelectorAll('.bubble.speaking').forEach(b => b.classList.remove('speaking'));
+      const playBtn = document.getElementById('playFullDialogueBtn');
+      const stopBtn = document.getElementById('stopDialogueBtn');
+      if (playBtn) playBtn.classList.remove('hidden');
+      if (stopBtn) stopBtn.classList.add('hidden');
+    }
+    if (activeAudio) {
+      try {
+        activeAudio.onended = null;
+        activeAudio.onerror = null;
+        activeAudio.pause();
+        activeAudio.src = '';
+      } catch (_) {}
+      activeAudio = null;
+    }
+    if (speakingBtn) speakingBtn.classList.remove('speaking');
+    if (btn) {
+      speakingBtn = btn;
+      btn.classList.add('speaking');
+    }
+
+    if (!fiVoice) detectVoices();
+    const mode = state.ttsEngine || 'online-us';
+    const useOnline = mode !== 'device';
+
+    if (useOnline) {
+      speakWithOnlineAudio(chunks, btn, prevSeq, onEnd);
+    } else {
+      speakWithDeviceVoice(chunks, btn, prevSeq, onEnd);
+    }
+  }
+
+  /* ================= Gentle Web Audio SFX & Daily Streak ================= */
+  let sfxCtx = null;
+  function playTone(kind) {
+    if (state.sfxEnabled === false) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!sfxCtx) sfxCtx = new AC();
+      if (sfxCtx.state === 'suspended') sfxCtx.resume();
+      const now = sfxCtx.currentTime;
+      const play = (freq, start, dur, vol, type) => {
+        const osc = sfxCtx.createOscillator();
+        const gain = sfxCtx.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now + start);
+        gain.gain.setValueAtTime(vol, now + start);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+        osc.connect(gain);
+        gain.connect(sfxCtx.destination);
+        osc.start(now + start);
+        osc.stop(now + start + dur);
+      };
+      if (kind === 'ok') { play(523.25, 0, 0.14, 0.08); play(659.25, 0.07, 0.2, 0.08); }
+      else if (kind === 'err') { play(220, 0, 0.16, 0.06, 'triangle'); }
+      else if (kind === 'done') { play(523.25, 0, 0.15, 0.08); play(659.25, 0.1, 0.15, 0.08); play(783.99, 0.2, 0.28, 0.09); }
+    } catch (_) {}
+  }
+
+  function recordStudyActivity() {
+    const d = new Date();
+    const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    if (state.lastStudyDate === today) return;
+    const y = new Date(d.getTime() - 86400000);
+    const yesterday = y.getFullYear() + '-' + String(y.getMonth() + 1).padStart(2, '0') + '-' + String(y.getDate()).padStart(2, '0');
+    state.streak = (state.lastStudyDate === yesterday) ? ((state.streak || 0) + 1) : 1;
+    state.lastStudyDate = today;
+    saveState();
+  }
+
+  function splitSentencesForReading(paragraph) {
+    const txt = String(paragraph || '').trim();
+    if (!txt) return [];
+    const safe = txt.replace(/\b(Mr|Mrs|Ms|Dr|St|vs|e\.g|i\.e|a\.m|p\.m|U\.S|U\.K)\./gi, '$1\u0000');
+    const parts = safe.match(/[^.!?]+[.!?]+["'”’)]*|[^.!?]+$/g) || [safe];
+    return parts.map(p => p.replace(/\u0000/g, '.').trim()).filter(Boolean);
+  }
+
+  let activeRec = null;
+  let activeRecUrl = '';
+  let activeRecStream = null;
+  function stopRecording() {
+    if (activeRec && activeRec.state !== 'inactive') {
+      try { activeRec.stop(); } catch (_) {}
+    }
+    if (activeRecStream) {
+      activeRecStream.getTracks().forEach(tr => tr.stop());
+      activeRecStream = null;
+    }
+    activeRec = null;
+  }
+
+  function playDialogueSequence(turns, roleSpeaker) {
+    if (!turns || !turns.length) return;
+    stopSpeaking();
+    dialogueStopFlag = false;
+    dialoguePlaying = true;
+    const playBtn = document.getElementById('playFullDialogueBtn');
+    const stopBtn = document.getElementById('stopDialogueBtn');
+    if (playBtn) playBtn.classList.remove('hidden');
+    if (stopBtn) stopBtn.classList.remove('hidden');
+
+    let i = 0;
+    function clearTurnUi() {
+      document.querySelectorAll('.bubble.speaking').forEach(b => b.classList.remove('speaking'));
+      document.querySelectorAll('.role-continue-bar').forEach(el => el.remove());
+    }
+    function next() {
+      if (dialogueStopFlag || i >= turns.length) {
+        dialoguePlaying = false;
+        clearTurnUi();
+        if (playBtn) playBtn.classList.remove('hidden');
+        if (stopBtn) stopBtn.classList.add('hidden');
+        return;
+      }
+      clearTurnUi();
+      const turn = turns[i];
+      const bubble = document.querySelector(`.bubble[data-turn="${i}"]`);
+      if (bubble) {
+        bubble.classList.add('speaking');
+        bubble.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      const isUserTurn = roleSpeaker && roleSpeaker !== 'all' && turn.speaker === roleSpeaker;
+      i++;
+      if (isUserTurn && bubble) {
+        const bar = document.createElement('div');
+        bar.className = 'role-continue-bar';
+        bar.innerHTML = '<span>🎤 <strong>Lượt của bạn!</strong> Hãy đọc to câu này rồi bấm</span><button type="button" class="btn btn-sm btn-primary">Tiếp tục →</button>';
+        bar.querySelector('button').addEventListener('click', () => {
+          bar.remove();
+          if (!dialogueStopFlag) next();
+        });
+        bubble.appendChild(bar);
+        playTone('ok');
+        return;
+      }
+      speakFi(turn.text, null, () => {
+        if (!dialogueStopFlag) setTimeout(next, 240);
+      }, true);
+    }
+    next();
+  }
+
+  function playReadingHighlighted(spans, btn) {
+    if (!spans || !spans.length) return;
+    stopSpeaking();
+    dialogueStopFlag = false;
+    let idx = 0;
+    function finish() {
+      spans.forEach(s => s.classList.remove('speaking'));
+      clearSpeakingUi(btn);
+    }
+    function next() {
+      if (dialogueStopFlag || idx >= spans.length) { finish(); return; }
+      spans.forEach(s => s.classList.remove('speaking'));
+      const sp = spans[idx++];
+      sp.classList.add('speaking');
+      sp.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      speakFi(sp.dataset.sent || sp.textContent, btn, () => {
+        if (!dialogueStopFlag) setTimeout(next, 220);
+      }, true);
+    }
+    next();
+  }
+
+  /* ================= Zero-Credit Semantic Picture Mapper ================= */
+  const VISUAL_RULES = [
+    // Greetings & people
+    [/\b(morning|sunrise|dawn)\b/i, '🌅', '#FEF3C7'],
+    [/\b(good night|sleep|bed|pillow|dream)\b/i, '🌙', '#E0E7FF'],
+    [/\b(evening|sunset|dusk)\b/i, '🌆', '#FFEDD5'],
+    [/\b(hello|hi|bye|greeting|greet|welcome|goodbye|farewell)\b/i, '👋', '#DBEAFE'],
+    [/\b(thank|thanks|grateful|gratitude|appreciat)\b/i, '🙏', '#DCFCE7'],
+    [/\b(sorry|excuse|apolog)\b/i, '🙇', '#FEF9C3'],
+    [/\b(nice to meet|introduce|handshake|agree|deal|contract|negotiate|partner)\b/i, '🤝', '#DBEAFE'],
+    [/\b(yes|correct|right|true|approve|accept|confirm|check|ready)\b/i, '✅', '#DCFCE7'],
+    [/\b(no|not|wrong|false|deny|refuse|forbid|ban|avoid|cancel)\b/i, '⛔', '#FEE2E2'],
+    [/\b(i am|me|myself|person|individual|self)\b/i, '🙋', '#EFF6FF'],
+    [/\b(you|your)\b/i, '🫵', '#EFF6FF'],
+    [/\b(family|parents|household)\b/i, '👨‍👩‍👧‍👦', '#FCE7F3'],
+    [/\b(mother|mom|mama)\b/i, '👩', '#FCE7F3'],
+    [/\b(father|dad|papa)\b/i, '👨', '#DBEAFE'],
+    [/\b(baby|infant|child|kid|son|daughter)\b/i, '🧒', '#FEF3C7'],
+    [/\b(grandma|grandmother|grandpa|grandfather|elderly|senior|pension)\b/i, '🧓', '#F3E8FF'],
+    [/\b(woman|lady|female|she|sister|wife)\b/i, '👩', '#FCE7F3'],
+    [/\b(man|gentleman|male|brother|husband)\b/i, '👨', '#DBEAFE'],
+    [/\b(married|wedding|bride|spouse|love|romantic|couple)\b/i, '💍', '#FCE7F3'],
+    [/\b(single|alone|independent)\b/i, '🧑', '#F1F5F9'],
+    [/\b(friend|buddy|pal|colleague|coworker|neighbor|team|group|they|people|crowd)\b/i, '👥', '#E0F2FE'],
+    [/\b(teacher|professor|tutor|lecture|educat|course|lesson|class)\b/i, '🧑‍🏫', '#DBEAFE'],
+    [/\b(student|learner|pupil|intern|trainee|graduate)\b/i, '🧑‍🎓', '#E0E7FF'],
+    [/\b(doctor|physician|surgeon|clinic|patient)\b/i, '🧑‍⚕️', '#DCFCE7'],
+    [/\b(nurse|caregiver|healthcare|hospital|health|medicine|pharmacy|pill|vaccine)\b/i, '🏥', '#DCFCE7'],
+    [/\b(engineer|architect|mechanic|technician|construct|build|repair|tool)\b/i, '👷', '#FFEDD5'],
+    [/\b(chef|cook|baker|kitchen|recipe)\b/i, '🧑‍🍳', '#FEF3C7'],
+    [/\b(police|officer|security|law|court|judge|legal|crime|prison|rights)\b/i, '⚖️', '#E0E7FF'],
+    [/\b(manager|boss|director|leader|supervisor|executive|ceo|president|minister)\b/i, '🧑‍💼', '#DBEAFE'],
+    [/\b(artist|painter|draw|design|art|museum|gallery|exhibit)\b/i, '🎨', '#FCE7F3'],
+    [/\b(music|song|sing|concert|instrument|guitar|piano|radio)\b/i, '🎵', '#F3E8FF'],
+    [/\b(movie|film|cinema|actor|theater|drama|show|stage)\b/i, '🎬', '#FCE7F3'],
+    [/\b(sport|run|jog|swim|ski|hockey|football|soccer|gym|exercise|fitness|match|game)\b/i, '🏃', '#DCFCE7'],
+    [/\b(sauna|steam|löyly|towel|bath|shower|spa|relax|wellness)\b/i, '🧖', '#FFEDD5'],
+    // Food & drink
+    [/\b(coffee|espresso|latte|cafe|café|break)\b/i, '☕', '#FFEDD5'],
+    [/\b(tea|cup|mug|hot drink)\b/i, '🍵', '#DCFCE7'],
+    [/\b(water|drink|glass|bottle|hydrate|thirst)\b/i, '💧', '#E0F2FE'],
+    [/\b(milk|dairy|cheese|yogurt|butter|cream)\b/i, '🥛', '#F8FAFC'],
+    [/\b(bread|loaf|rye|bun|pastry|bake|bakery|toast|sandwich)\b/i, '🍞', '#FEF3C7'],
+    [/\b(soup|stew|bowl|porridge|oatmeal|meal|lunch|dinner|breakfast|food|eat|dish|menu|restaurant)\b/i, '🍲', '#FFEDD5'],
+    [/\b(fish|salmon|herring|seafood)\b/i, '🐟', '#E0F2FE'],
+    [/\b(meat|chicken|beef|pork|sausage|steak)\b/i, '🍗', '#FEE2E2'],
+    [/\b(apple|fruit|berry|blueberry|lingonberry|strawberry|orange|banana)\b/i, '🫐', '#EDE9FE'],
+    [/\b(vegetable|salad|carrot|potato|tomato|cucumber|onion|plant|vegan|organic)\b/i, '🥗', '#DCFCE7'],
+    [/\b(cake|sweet|sugar|chocolate|dessert|ice cream|cookie|candy)\b/i, '🍰', '#FCE7F3'],
+    [/\b(beer|wine|alcohol|bar|pub|party|celebrat)\b/i, '🥂', '#FEF3C7'],
+    // Places, housing & objects
+    [/\b(home|house|apartment|flat|housing|roof|building|residence|room|floor)\b/i, '🏠', '#DBEAFE'],
+    [/\b(office|workplace|desk|company|firm|business|industry|factory|corporate)\b/i, '🏢', '#E0E7FF'],
+    [/\b(city|town|capital|helsinki|urban|district|neighborhood|square|street|road|avenue)\b/i, '🏙️', '#E0F2FE'],
+    [/\b(shop|store|market|supermarket|buy|sell|shopping|price|pay|receipt|cashier|customer|client)\b/i, '🛒', '#FEF3C7'],
+    [/\b(money|euro|cent|coin|bill|salary|wage|tax|bank|loan|debt|budget|cost|expense|economy|finance|invest|profit|fund)\b/i, '💶', '#DCFCE7'],
+    [/\b(hotel|cabin|cottage|mökki|stay|rent|lease|key|door|window|lock)\b/i, '🔑', '#FEF9C3'],
+    [/\b(furniture|chair|table|sofa|couch|lamp|mirror|kitchen|bathroom|balcony)\b/i, '🛋️', '#FFEDD5'],
+    [/\b(clothes|shirt|coat|jacket|dress|shoe|boot|hat|scarf|glove|wear|fashion|laundry)\b/i, '🧥', '#FCE7F3'],
+    [/\b(book|novel|dictionary|read|library|page|story|literature|author|chapter|text)\b/i, '📚', '#DBEAFE'],
+    [/\b(pen|pencil|write|essay|paper|note|notebook|letter|diary|draft|edit)\b/i, '✍️', '#E0E7FF'],
+    [/\b(email|mail|message|chat|inbox|address|envelope|post|stamp|package)\b/i, '✉️', '#E0F2FE'],
+    [/\b(phone|call|mobile|smartphone|app|screen|signal|contact)\b/i, '📱', '#DBEAFE'],
+    [/\b(computer|laptop|internet|web|online|digital|software|data|code|tech|cyber|ai|algorithm)\b/i, '💻', '#E0E7FF'],
+    // Transport & travel
+    [/\b(bus|stop|commute|shuttle)\b/i, '🚌', '#FEF3C7'],
+    [/\b(train|tram|metro|subway|rail|station|platform)\b/i, '🚆', '#DCFCE7'],
+    [/\b(car|drive|driver|parking|taxi|traffic|fuel|license|garage)\b/i, '🚗', '#FEE2E2'],
+    [/\b(bike|bicycle|cycle)\b/i, '🚲', '#DCFCE7'],
+    [/\b(plane|flight|airport|fly|travel|trip|journey|tour|luggage|passport|customs|border)\b/i, '✈️', '#E0F2FE'],
+    [/\b(ship|boat|ferry|harbor|port|sail)\b/i, '⛴️', '#DBEAFE'],
+    [/\b(map|direction|north|south|east|west|location|place|here|there|abroad|country|border|origin|world|global|international)\b/i, '🗺️', '#DCFCE7'],
+    // Nature & weather
+    [/\b(forest|tree|wood|pine|birch|nature|park|garden|green)\b/i, '🌲', '#DCFCE7'],
+    [/\b(flower|rose|bloom|plant|leaf)\b/i, '🌸', '#FCE7F3'],
+    [/\b(lake|river|sea|ocean|water|beach|shore|island|bridge)\b/i, '🌊', '#E0F2FE'],
+    [/\b(snow|winter|ice|cold|freeze|frost|ski)\b/i, '❄️', '#E0F2FE'],
+    [/\b(rain|storm|cloud|umbrella|wet|weather|climate|wind|breeze)\b/i, '🌧️', '#DBEAFE'],
+    [/\b(sun|summer|warm|hot|bright|light|spring|autumn|fall|season)\b/i, '☀️', '#FEF3C7'],
+    [/\b(fire|flame|burn|heat|warmth|energy|power|electric)\b/i, '🔥', '#FFEDD5'],
+    [/\b(animal|dog|cat|bird|bear|wolf|reindeer|elk|moose|pet|wildlife)\b/i, '🦌', '#FFEDD5'],
+    [/\b(recycle|waste|plastic|emission|carbon|pollution|sustain|ecology|environment|green)\b/i, '♻️', '#DCFCE7'],
+    // Time & numbers
+    [/\b(time|clock|hour|minute|second|o'clock|late|early|schedule|deadline|duration)\b/i, '⏰', '#FEF3C7'],
+    [/\b(day|today|tomorrow|yesterday|week|month|year|date|calendar|monday|tuesday|wednesday|thursday|friday|saturday|sunday|holiday|annual)\b/i, '📅', '#DBEAFE'],
+    [/\b(number|count|zero|one|two|three|four|five|ten|hundred|thousand|percent|statistic|average|data|chart|graph|measure|figure)\b/i, '📊', '#E0E7FF'],
+    // Communication, thought, emotions
+    [/\b(speak|talk|say|tell|ask|answer|reply|question|dialogue|discuss|debate|chat|voice|speech|pronounc|vowel|consonant|syllable|letter|sound|word|language|finnish|english|bilingual|multilingual|translate|register|dialect)\b/i, '💬', '#DBEAFE'],
+    [/\b(listen|hear|audio|ear|sound|noise|quiet|silence|calm)\b/i, '👂', '#E0F2FE'],
+    [/\b(eye|see|look|watch|view|visible|observe|notice|focus|attention|perspective|vision)\b/i, '👁️', '#F3E8FF'],
+    [/\b(happy|glad|joy|cheerful|smile|fun|enjoy|pleasant|nice|wonderful|great|good|fantastic|proud|celebrat)\b/i, '😊', '#DCFCE7'],
+    [/\b(sad|cry|grief|sorry|lonely|disappoint|regret|worry|anxious|fear|afraid|stress|tired|exhaust|burnout|sick|pain|hurt|ill|fever|headache)\b/i, '😟', '#FEE2E2'],
+    [/\b(angry|mad|upset|frustrat|conflict|argue|problem|crisis|risk|danger|error|mistake|fail|trap)\b/i, '⚠️', '#FFEDD5'],
+    [/\b(busy|hurry|fast|quick|rush|urgent|active|hardworking|effort|work)\b/i, '⚡', '#FEF3C7'],
+    [/\b(idea|think|thought|mind|brain|know|understand|learn|study|memory|insight|wisdom|logic|reason|reflect|concept|theory|hypothesis|research|science|academic)\b/i, '💡', '#FEF9C3'],
+    [/\b(goal|target|plan|strategy|project|step|progress|achieve|success|mastery|trophy|award|certificate|capstone|portfolio|exam|test|score|grade)\b/i, '🎯', '#DBEAFE'],
+    [/\b(government|parliament|policy|election|vote|democracy|citizen|society|public|state|nation|reform|municipality|council|welfare|union|tax)\b/i, '🏛️', '#E0E7FF'],
+    [/\b(news|media|newspaper|journal|press|article|report|publish|source|cite|reference|archive|review)\b/i, '📰', '#F1F5F9'],
+    [/\b(culture|tradition|history|heritage|myth|festival|flag|finland|suomi|nordic|custom)\b/i, '🇫🇮', '#DBEAFE'],
+    [/\b(clock|wait|stay|continue|forever|always|still|already|again|repeat|daily|routine)\b/i, '🔄', '#E0F2FE'],
+    [/\b(big|large|huge|tall|long|broad|wide|grow|increase|expand|rise|strong|power)\b/i, '📈', '#DCFCE7'],
+    [/\b(small|tiny|little|short|narrow|drop|decrease|reduce|weak|limit|rare|few)\b/i, '📉', '#FEE2E2'],
+    [/\b(new|fresh|modern|innovat|start|begin|create|open)\b/i, '✨', '#FEF3C7'],
+    [/\b(old|ancient|past|classic|close|end|finish|final|complete|conclusion)\b/i, '🏁', '#F1F5F9'],
+    [/\b(compare|contrast|balance|equal|differ|same|both|either|synthesis|connect|link|relation|between|dialogue)\b/i, '🔀', '#F3E8FF']
+  ];
+
+  const FALLBACK_BG = ['#EFF6FF', '#F0FDF4', '#FFF7ED', '#F5F3FF', '#ECFEFF', '#FEF9C3'];
+
+  function getVisualForWord(meaning, fiWord) {
+    const hay = `${meaning || ''} ${fiWord || ''}`;
+    for (let i = 0; i < VISUAL_RULES.length; i++) {
+      const [rx, icon, bg] = VISUAL_RULES[i];
+      if (rx.test(hay)) return { icon, bg };
+    }
+    const clean = (fiWord || meaning || 'Fi').replace(/[^A-Za-zÅÄÖåäö]/g, '');
+    const letter = (clean.slice(0, 2) || 'Fi').toUpperCase();
+    let hash = 0;
+    for (let i = 0; i < hay.length; i++) hash = (hash * 31 + hay.charCodeAt(i)) | 0;
+    return { icon: letter, bg: FALLBACK_BG[Math.abs(hash) % FALLBACK_BG.length], isText: true };
+  }
+
+  function renderPicTile(item, lg) {
+    const v = getVisualForWord(item.meaning, item.word);
+    const cacheKey = photoKey(item);
+    const cachedUrl = PHOTO_CACHE[cacheKey];
+    const cls = lg ? 'pic-tile lg' : 'pic-tile';
+    if (cachedUrl && cachedUrl !== 'none') {
+      return `<div class="${cls}" style="background:${v.bg}"><img src="${esc(cachedUrl)}" alt="${esc(item.meaning)}" loading="lazy"></div>`;
+    }
+    const fontStyle = v.isText ? `font-size:${lg ? 32 : 18}px;font-weight:800;color:#1E40AF;` : '';
+    return `<div class="${cls}" style="background:${v.bg};${fontStyle}">${esc(v.icon)}</div>`;
+  }
+
+  function photoKey(item) {
+    return (item.meaning || item.word || '').toLowerCase().split(/[\/,;()]/)[0].trim();
+  }
+
+  async function fetchWikiPhoto(item, tileEl, btnEl) {
+    const key = photoKey(item);
+    if (!key) return;
+    if (PHOTO_CACHE[key] && PHOTO_CACHE[key] !== 'none') {
+      tileEl.innerHTML = `<img src="${esc(PHOTO_CACHE[key])}" alt="${esc(item.meaning)}">`;
+      return;
+    }
+    const orig = btnEl.textContent;
+    btnEl.textContent = '…';
+    btnEl.disabled = true;
+    try {
+      const q = encodeURIComponent(key.replace(/^(to|a|an|the)\s+/i, '').trim());
+      const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${q}`);
+      if (!res.ok) throw new Error('not found');
+      const data = await res.json();
+      const thumb = data && data.thumbnail && data.thumbnail.source;
+      if (!thumb) throw new Error('no thumb');
+      PHOTO_CACHE[key] = thumb;
+      tileEl.innerHTML = `<img src="${esc(thumb)}" alt="${esc(item.meaning)}">`;
+      btnEl.textContent = '✓ Photo';
+    } catch (_) {
+      PHOTO_CACHE[key] = 'none';
+      btnEl.textContent = orig;
+      btnEl.disabled = false;
+      showToast('No free photo found for this term — using symbol card.');
+    }
+  }
+
+  /* ================= Markdown Renderer ================= */
+  function inlineMd(text) {
+    let s = esc(text);
+    // bold then italic
+    s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/(^|[^*])\*([^*\n]+?)\*/g, '$1<em>$2</em>');
+    return s;
+  }
+
+  function mdToHtml(md, opts) {
+    opts = opts || {};
+    if (!md) return '';
+    const lines = String(md).replace(/\r\n/g, '\n').split('\n');
+    let html = '';
+    let i = 0;
+    let blankCounter = 0;
+
+    function processBlanks(str) {
+      if (!opts.interactiveBlanks) return str;
+      return str.replace(/_{4,}/g, (match) => {
+        const idx = blankCounter++;
+        const key = `${opts.draftPrefix || 'u'}:${idx}`;
+        const saved = esc(state.exerciseDrafts[key] || '');
+        const wide = match.length >= 20 ? ' wide' : '';
+        return `<input type="text" class="blank-input${wide}" data-draft="${esc(key)}" value="${saved}" placeholder="type here">`;
+      });
+    }
+
+    function isSepRow(l) {
+      const t = l.trim();
+      return /^\|?[\s:\-\|]+\|?$/.test(t) && t.includes('-') && t.includes('|');
+    }
+    function splitRow(l) {
+      let t = l.trim();
+      if (t.startsWith('|')) t = t.slice(1);
+      if (t.endsWith('|')) t = t.slice(0, -1);
+      return t.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
+    }
+
+    while (i < lines.length) {
+      const line = lines[i];
+      const tr = line.trim();
+      if (!tr) { i++; continue; }
+
+      // Heading
+      const hm = tr.match(/^(#{1,4})\s+(.+)$/);
+      if (hm) {
+        const lvl = Math.min(4, hm[1].length + 1);
+        html += `<h${lvl}>${inlineMd(hm[2])}</h${lvl}>`;
+        i++; continue;
+      }
+
+      // Blockquote
+      if (tr.startsWith('>')) {
+        const bq = [];
+        while (i < lines.length && lines[i].trim().startsWith('>')) {
+          bq.push(lines[i].trim().replace(/^>\s?/, ''));
+          i++;
+        }
+        html += `<blockquote>${bq.map(l => inlineMd(l)).join('<br>')}</blockquote>`;
+        continue;
+      }
+
+      // Table
+      if (tr.startsWith('|') && i + 1 < lines.length && isSepRow(lines[i + 1])) {
+        const headers = splitRow(tr);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim().startsWith('|')) {
+          rows.push(splitRow(lines[i]));
+          i++;
+        }
+        html += '<div class="table-scroll"><table><thead><tr>';
+        headers.forEach(h => { html += `<th>${inlineMd(h)}</th>`; });
+        html += '</tr></thead><tbody>';
+        rows.forEach(r => {
+          html += '<tr>';
+          r.forEach(c => { html += `<td>${processBlanks(inlineMd(c))}</td>`; });
+          html += '</tr>';
+        });
+        html += '</tbody></table></div>';
+        continue;
+      }
+
+      // Unordered list
+      if (/^[-*]\s+/.test(tr)) {
+        html += '<ul>';
+        while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+          const item = lines[i].trim().replace(/^[-*]\s+/, '');
+          html += `<li>${processBlanks(inlineMd(item))}</li>`;
+          i++;
+        }
+        html += '</ul>';
+        continue;
+      }
+
+      // Ordered list
+      if (/^\d+\.\s+/.test(tr)) {
+        html += '<ol>';
+        while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+          const item = lines[i].trim().replace(/^\d+\.\s+/, '');
+          html += `<li>${processBlanks(inlineMd(item))}</li>`;
+          i++;
+        }
+        html += '</ol>';
+        continue;
+      }
+
+      // Paragraph
+      const pLines = [];
+      while (i < lines.length) {
+        const cur = lines[i].trim();
+        if (!cur || cur.startsWith('#') || cur.startsWith('>') || cur.startsWith('|') || /^[-*]\s+/.test(cur) || /^\d+\.\s+/.test(cur)) break;
+        pLines.push(cur);
+        i++;
+      }
+      html += `<p>${processBlanks(pLines.map(l => inlineMd(l)).join('<br>'))}</p>`;
+    }
+
+    return html;
+  }
+
+  /* ================= Lazy Stage Loader ================= */
+  function loadStage(stageNum) {
+    if (STAGE_CACHE[stageNum]) return Promise.resolve(STAGE_CACHE[stageNum]);
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = `data/stage_${stageNum}.js`;
+      s.onload = () => {
+        if (STAGE_CACHE[stageNum]) resolve(STAGE_CACHE[stageNum]);
+        else reject(new Error(`Stage ${stageNum} bundle did not register data.`));
+      };
+      s.onerror = () => reject(new Error(`Failed to load data/stage_${stageNum}.js`));
+      document.head.appendChild(s);
+    });
+  }
+
+  /* ================= Helpers ================= */
+  function getMasteredCountForUnit(unitId, totalWords) {
+    let count = 0;
+    const prefix = `${unitId}:`;
+    for (const k in state.masteredWords) {
+      if (state.masteredWords[k] && k.startsWith(prefix)) count++;
+    }
+    return Math.min(count, totalWords || 90);
+  }
+
+  function getTotalMasteredWords() {
+    let c = 0;
+    for (const k in state.masteredWords) if (state.masteredWords[k]) c++;
+    return c;
+  }
+
+  function getCompletedUnitsCount() {
+    let c = 0;
+    for (const k in state.completedUnits) if (state.completedUnits[k]) c++;
+    return c;
+  }
+
+  function updateOverallPill() {
+    const pill = document.getElementById('overallPill');
+    if (pill) pill.textContent = `${getCompletedUnitsCount()} / ${CATALOG.totalUnits}`;
+  }
+
+  function getAllUnitVocab(unit) {
+    return (unit.coreVocab || []).concat(
+      (unit.glossary || []).map(g => ({
+        n: g.n,
+        cat: 'glossary',
+        word: g.word,
+        stems: g.stems,
+        example: '',
+        meaning: g.meaning,
+        sentenceEn: ''
+      }))
+    );
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  /* ================= Sidebar & Search ================= */
+  function renderStageTabs() {
+    const wrap = document.getElementById('stageFilterTabs');
+    if (!wrap) return;
+    wrap.innerHTML = CATALOG.stages.map(s => `
+      <button type="button" class="stage-tab ${activeStageFilter === s.num ? 'active' : ''}" data-stage="${s.num}" title="${esc(s.title)}">
+        ${esc(s.cefr)}
+      </button>
+    `).join('');
+    wrap.querySelectorAll('.stage-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeStageFilter = parseInt(btn.dataset.stage, 10);
+        renderStageTabs();
+        renderUnitList();
+      });
+    });
+  }
+
+  function renderUnitList() {
+    const meta = document.getElementById('sidebarMeta');
+    const list = document.getElementById('unitList');
+    const st = CATALOG.stages.find(s => s.num === activeStageFilter);
+    const units = CATALOG.units.filter(u => u.stage === activeStageFilter);
+    const doneInStage = units.filter(u => state.completedUnits[u.id]).length;
+    if (meta && st) {
+      meta.innerHTML = `<span><strong>${esc(st.title)}</strong></span><span>${doneInStage}/${units.length}</span>`;
+    }
+    if (!list) return;
+    list.innerHTML = units.map(u => {
+      const done = !!state.completedUnits[u.id];
+      const active = currentUnit && currentUnit.id === u.id;
+      const mastered = getMasteredCountForUnit(u.id, u.coreCount + u.glosCount);
+      return `
+        <button type="button" class="unit-nav-item ${active ? 'active' : ''} ${done ? 'done' : ''}" data-unit="${u.id}">
+          <span class="unit-num-badge">${done ? '✓' : u.id}</span>
+          <span class="unit-nav-text">
+            <span class="unit-nav-fi">${esc(u.fiTitle)}</span>
+            <span class="unit-nav-en">${esc(u.enTitle)}</span>
+          </span>
+          ${mastered > 0 ? `<span class="unit-nav-dot">${mastered}/90</span>` : ''}
+        </button>
+      `;
+    }).join('');
+
+    list.querySelectorAll('.unit-nav-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        openUnit(parseInt(btn.dataset.unit, 10));
+        closeMobileSidebar();
+      });
+    });
+  }
+
+  function closeMobileSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarBackdrop').classList.add('hidden');
+  }
+
+  function setupSearch() {
+    const input = document.getElementById('globalSearch');
+    const box = document.getElementById('searchResults');
+    if (!input || !box) return;
+
+    input.addEventListener('input', () => {
+      const q = input.value.trim().toLowerCase();
+      if (q.length < 2) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const hits = [];
+      for (let i = 0; i < CATALOG.units.length && hits.length < 24; i++) {
+        const u = CATALOG.units[i];
+        const titleHit =
+          String(u.id) === q ||
+          u.fiTitle.toLowerCase().includes(q) ||
+          u.enTitle.toLowerCase().includes(q) ||
+          (u.grammar || '').toLowerCase().includes(q);
+        let wordHit = '';
+        if (!titleHit) {
+          for (let j = 0; j < u.words.length; j++) {
+            const w = u.words[j] || '';
+            const m = u.meanings[j] || '';
+            if (w.toLowerCase().includes(q) || m.toLowerCase().includes(q)) {
+              wordHit = `${w} — ${m}`;
+              break;
+            }
+          }
+        }
+        if (titleHit || wordHit) {
+          hits.push({ u, wordHit });
+        }
+      }
+      if (!hits.length) {
+        box.innerHTML = `<div class="search-item"><small>No matches for "${esc(input.value)}"</small></div>`;
+      } else {
+        box.innerHTML = hits.map(h => `
+          <button type="button" class="search-item" data-unit="${h.u.id}" data-word="${esc(h.wordHit ? q : '')}">
+            <strong>Unit ${h.u.id}: ${esc(h.u.fiTitle)} <span class="badge">${esc(h.u.cefr)}</span></strong>
+            <small>${esc(h.u.enTitle)}${h.wordHit ? `<span class="search-match-pill">${esc(h.wordHit.slice(0, 48))}</span>` : ''}</small>
+          </button>
+        `).join('');
+        box.querySelectorAll('.search-item[data-unit]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const uid = parseInt(btn.dataset.unit, 10);
+            const hasWord = btn.dataset.word;
+            box.classList.add('hidden');
+            input.value = '';
+            if (hasWord) {
+              vocabQuery = hasWord;
+              vocabCatFilter = 'all';
+              openUnit(uid, 'vocab');
+            } else {
+              vocabQuery = '';
+              openUnit(uid, 'learn');
+            }
+          });
+        });
+      }
+      box.classList.remove('hidden');
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.search-wrap')) box.classList.add('hidden');
+    });
+  }
+
+  /* ================= Dashboard View ================= */
+  function renderDashboard() {
+    stopSpeaking();
+    currentUnit = null;
+    renderUnitList();
+    const main = document.getElementById('mainContent');
+    const lastU = CATALOG.units.find(u => u.id === state.lastUnitId) || CATALOG.units[0];
+    const doneCount = getCompletedUnitsCount();
+    const masteredCount = getTotalMasteredWords();
+    const pct = Math.round((doneCount / CATALOG.totalUnits) * 100);
+
+    main.innerHTML = `
+      <section class="hero-card">
+        <h1>Welcome to English for Adults (A1–C2)</h1>
+        <p>Trọn bộ <strong>${CATALOG.totalUnits} bài học</strong> và <strong>${CATALOG.totalWords.toLocaleString()} từ vựng trong ngữ cảnh</strong> (tối thiểu 60 từ/bài, mở rộng đến 100 từ/bài) — kèm phát âm tiếng Anh US/UK, flashcards, quiz, xếp câu, điền từ, hội thoại, bài đọc 15+ câu và đáp án tiếng Việt ẩn-tới-khi-bấm.</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" id="resumeBtn">▶ ${doneCount > 0 ? 'Tiếp tục' : 'Bắt đầu'} Unit ${lastU.id}: ${esc(lastU.fiTitle)}</button>
+          <button class="btn btn-green" id="openPlacementBtn">🎯 Kiểm tra trình độ (A1–C2)</button>
+          <button class="btn btn-orange" id="openPitfallBtn">🩺 Sửa lỗi người Việt hay mắc</button>
+          <button class="btn" id="jumpUnit1">Unit 1: Phát âm</button>
+          ${state.streak > 0 ? `<span class="streak-pill">🔥 ${state.streak} ngày liên tiếp</span>` : ''}
+        </div>
+      </section>
+
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-val">${doneCount} / ${CATALOG.totalUnits}</div>
+          <div class="stat-lbl">Units Completed (${pct}%)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val green">${masteredCount.toLocaleString()}</div>
+          <div class="stat-lbl">Words Mastered (of ${CATALOG.totalWords.toLocaleString()})</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val orange">${CATALOG.totalUnits * 6}</div>
+          <div class="stat-lbl">Standard ↔ Natural Patterns</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val">${CATALOG.totalUnits}</div>
+          <div class="stat-lbl">Dialogues, Readings &amp; Answer Keys</div>
+        </div>
+      </section>
+
+      <h2 style="margin:0 0 12px;color:var(--blue-deep);font-size:18px;">Choose a CEFR Stage</h2>
+      <section class="stages-grid">
+        ${CATALOG.stages.map(s => {
+          const stUnits = CATALOG.units.filter(u => u.stage === s.num);
+          const stDone = stUnits.filter(u => state.completedUnits[u.id]).length;
+          return `
+            <div class="stage-card s${s.num}">
+              <div class="stage-badge-row">
+                <span class="badge">${esc(s.cefr)} &middot; ${esc(s.yki)}</span>
+                <span style="font-size:12px;color:var(--muted);font-weight:600;">Units ${s.firstUnit}–${s.lastUnit}</span>
+              </div>
+              <h3>${esc(s.title)}</h3>
+              <p>${esc(s.desc)}</p>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+                <span style="font-size:12.5px;color:var(--green);font-weight:600;">${stDone}/${s.unitCount} completed</span>
+                <button class="btn btn-sm btn-primary" data-open-stage="${s.num}" data-first="${s.firstUnit}">Open Stage ${s.num}</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </section>
+
+      <section class="tip-grid">
+        <div class="tip-card">
+          <h4>🔊 Phát âm US / UK miễn phí</h4>
+          <strong>Online US</strong> được bật sẵn để hoạt động trên mọi trình duyệt (Chrome, Edge, Safari, Firefox). Chọn <strong>Online UK</strong> nếu muốn luyện giọng Anh–Anh. Dùng tốc độ <strong>0.75× Slow</strong> khi luyện nghe A1–A2!
+        </div>
+        <div class="tip-card">
+          <h4>🖼️ Thẻ từ trực quan &amp; Ảnh thật</h4>
+          Mỗi thẻ từ có biểu tượng minh họa chạy tức thì offline (0 chi phí). Bấm <strong>📷 Photo</strong> trên từ cụ thể khi có mạng để tải ảnh minh họa miễn phí từ Wikipedia.
+        </div>
+        <div class="tip-card">
+          <h4>💾 Tự động lưu tiến độ</h4>
+          Số bài hoàn thành, từ đã thuộc, câu trả lời đang gõ đều tự lưu ngay trên trình duyệt này — không cần tài khoản hay đăng nhập.
+        </div>
+      </section>
+    `;
+
+    document.getElementById('resumeBtn').addEventListener('click', () => openUnit(lastU.id));
+    document.getElementById('openPlacementBtn').addEventListener('click', () => renderPlacementTestView());
+    document.getElementById('openPitfallBtn').addEventListener('click', () => renderPitfallClinicView('all'));
+    document.getElementById('jumpUnit1').addEventListener('click', () => openUnit(1));
+    main.querySelectorAll('[data-open-stage]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sNum = parseInt(btn.dataset.openStage, 10);
+        activeStageFilter = sNum;
+        renderStageTabs();
+        openUnit(parseInt(btn.dataset.first, 10));
+      });
+    });
+  }
+
+  /* ================= Interactive Placement Test (A1-C2) ================= */
+  function renderPlacementTestView(mode) {
+    stopSpeaking();
+    stopRecording();
+    const main = document.getElementById('mainContent');
+    const pt = window.ENGLISH_PLACEMENT;
+    if (!pt || !pt.questions || !pt.questions.length) {
+      main.innerHTML = `<div class="card card-orange"><h2>Chưa có dữ liệu Placement Test</h2><p>Chạy lại <code>Build-WebData.ps1</code> để tạo <code>data/placement.js</code>.</p></div>`;
+      return;
+    }
+    const activeMode = mode || 'quick';
+    const picked = activeMode === 'full'
+      ? pt.questions.slice()
+      : [1, 2, 3, 4, 5, 6].flatMap(s => pt.questions.filter(q => q.stage === s).slice(0, 3));
+    const userAns = {};
+
+    main.innerHTML = `
+      <div class="card card-blue">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;">
+          <div>
+            <h2 style="margin:0 0 4px;">🎯 Kiểm tra trình độ đầu vào (A1 → C2)</h2>
+            <p style="margin:0;color:var(--muted);font-size:13.5px;">Chấm điểm tự động theo 6 cấp độ CEFR để biết chính xác nên bắt đầu từ Unit nào.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm ${activeMode === 'quick' ? 'btn-primary' : ''}" id="ptQuickBtn">Nhanh (18 câu · ~5 phút)</button>
+            <button type="button" class="btn btn-sm ${activeMode === 'full' ? 'btn-primary' : ''}" id="ptFullBtn">Đầy đủ (60 câu · ~25 phút)</button>
+            <button type="button" class="btn btn-sm" id="ptBackBtn">← Trang chủ</button>
+          </div>
+        </div>
+      </div>
+      <div id="ptResultBox"></div>
+      <div id="ptList">
+        ${picked.map((q, idx) => `
+          <div class="pt-q-card" data-qid="${q.id}">
+            <div class="pt-q-head">
+              <strong>Câu ${idx + 1}. ${inlineMd(q.q)}</strong>
+              <span class="badge">${esc(q.cefr)}</span>
+            </div>
+            <div class="pt-opts">
+              ${['A', 'B', 'C', 'D'].map(k => `<button type="button" class="pt-opt-btn" data-qid="${q.id}" data-opt="${k}"><strong>${k}.</strong> ${inlineMd(q.options[k] || '')}</button>`).join('')}
+            </div>
+            <div class="pt-fb" id="ptFb_${q.id}"></div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="card" style="text-align:center;">
+        <button type="button" class="btn btn-green" id="ptSubmitBtn">✅ Nộp bài &amp; Xem bản đồ trình độ</button>
+      </div>
+    `;
+
+    document.getElementById('ptQuickBtn').addEventListener('click', () => renderPlacementTestView('quick'));
+    document.getElementById('ptFullBtn').addEventListener('click', () => renderPlacementTestView('full'));
+    document.getElementById('ptBackBtn').addEventListener('click', renderDashboard);
+
+    main.querySelectorAll('.pt-opt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const qid = parseInt(btn.dataset.qid, 10);
+        userAns[qid] = btn.dataset.opt;
+        main.querySelectorAll(`.pt-opt-btn[data-qid="${qid}"]`).forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+      });
+    });
+
+    document.getElementById('ptSubmitBtn').addEventListener('click', () => {
+      let totalCorrect = 0;
+      const stageStats = { 1: [0, 0], 2: [0, 0], 3: [0, 0], 4: [0, 0], 5: [0, 0], 6: [0, 0] };
+      picked.forEach(q => {
+        stageStats[q.stage][1]++;
+        const pick = userAns[q.id];
+        const ok = pick === q.answer;
+        if (ok) { totalCorrect++; stageStats[q.stage][0]++; }
+        main.querySelectorAll(`.pt-opt-btn[data-qid="${q.id}"]`).forEach(b => {
+          b.disabled = true;
+          b.classList.remove('selected');
+          if (b.dataset.opt === q.answer) b.classList.add('correct');
+          else if (b.dataset.opt === pick && !ok) b.classList.add('wrong');
+        });
+        const fb = document.getElementById(`ptFb_${q.id}`);
+        if (fb) {
+          fb.innerHTML = `<div class="feedback-box ${ok ? 'ok' : 'err'}" style="margin-top:8px;">${ok ? 'Chính xác!' : `Đáp án đúng: <strong>${esc(q.answer)}</strong>.`} ${inlineMd(q.reason || '')}</div>`;
+        }
+      });
+
+      const pct = totalCorrect / picked.length;
+      const rec = pct < 0.25 ? { lbl: 'A1 Foundation', u: 1 }
+        : pct < 0.45 ? { lbl: 'A2 Everyday', u: 21 }
+        : pct < 0.62 ? { lbl: 'B1 Work & Core', u: 46 }
+        : pct < 0.77 ? { lbl: 'B2 Business & Natural', u: 76 }
+        : pct < 0.9 ? { lbl: 'C1 Mastery & Legal', u: 101 }
+        : { lbl: 'C2 Native Fluency', u: 121 };
+      const colors = { 1: '#2563EB', 2: '#0284C7', 3: '#16A34A', 4: '#EA580C', 5: '#1E40AF', 6: '#7C3AED' };
+      const cefrs = { 1: 'A1', 2: 'A2', 3: 'B1', 4: 'B2', 5: 'C1', 6: 'C2' };
+
+      recordStudyActivity();
+      playTone('done');
+      const resBox = document.getElementById('ptResultBox');
+      resBox.innerHTML = `
+        <section class="card card-green">
+          <h2 style="margin:0 0 6px;">Kết quả: ${totalCorrect} / ${picked.length} (${Math.round(pct * 100)}%) — Gợi ý: ${rec.lbl}</h2>
+          <p style="margin:0 0 8px;font-size:13.5px;color:var(--muted);">Biểu đồ điểm theo từng cấp độ CEFR (xem bên dưới từng câu để đọc giải thích chi tiết):</p>
+          <div class="cefr-bars">
+            ${[1, 2, 3, 4, 5, 6].map(s => {
+              const [c, t] = stageStats[s];
+              const p = t ? Math.round((c / t) * 100) : 0;
+              return `<div class="cefr-bar-row"><strong>Stage ${s} (${cefrs[s]})</strong><div class="cefr-bar-track"><div class="cefr-bar-fill" style="width:${p}%;background:${colors[s]};"></div></div><span>${c}/${t}</span></div>`;
+            }).join('')}
+          </div>
+          <button type="button" class="btn btn-primary" id="ptStartRecBtn">▶ Bắt đầu học tại Unit ${rec.u}</button>
+        </section>
+      `;
+      document.getElementById('ptStartRecBtn').addEventListener('click', () => openUnit(rec.u));
+      document.getElementById('ptSubmitBtn').disabled = true;
+      resBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  /* ================= Vietnamese Pitfall Clinic (700 Traps A1-C2) ================= */
+  function renderPitfallClinicView(stageFilter) {
+    stopSpeaking();
+    stopRecording();
+    const main = document.getElementById('mainContent');
+    const allPf = window.ENGLISH_PITFALLS || [];
+    if (!allPf.length) {
+      main.innerHTML = `<div class="card card-orange"><h2>Chưa có ngân hàng lỗi sai</h2><p>Chạy lại <code>Build-WebData.ps1</code>.</p></div>`;
+      return;
+    }
+    const pool = stageFilter === 'all' ? allPf : allPf.filter(x => x.stage === Number(stageFilter));
+    const session = shuffle(pool.slice()).slice(0, 10).map(item => ({
+      item,
+      swap: Math.random() < 0.5,
+      answered: false
+    }));
+    let score = 0;
+    let answeredCount = 0;
+
+    main.innerHTML = `
+      <div class="card card-orange">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;">
+          <div>
+            <h2 style="margin:0 0 4px;">🩺 Sửa lỗi người Việt hay mắc (${allPf.length} bẫy A1–C2)</h2>
+            <p style="margin:0;color:var(--muted);font-size:13.5px;">Mỗi lượt luyện 10 cặp <strong>Câu sai ↔ Câu đúng</strong> rút trực tiếp từ giáo trình — nhanh, thực tế, không lan man.</p>
+          </div>
+          <button type="button" class="btn btn-sm" id="pfBackBtn">← Trang chủ</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;">
+          ${[['all', 'Tất cả'], ['1', 'A1'], ['2', 'A2'], ['3', 'B1'], ['4', 'B2'], ['5', 'C1'], ['6', 'C2']].map(([k, lbl]) =>
+            `<button type="button" class="pill-btn ${String(stageFilter) === k ? 'active' : ''}" data-pfs="${k}">${lbl}</button>`
+          ).join('')}
+        </div>
+      </div>
+      <div id="pfScoreBar" class="card" style="padding:10px 16px;font-weight:600;color:var(--blue-deep);">Điểm lượt này: 0 / ${session.length}</div>
+      <div>
+        ${session.map((s, idx) => {
+          const optA = s.swap ? s.item.right : s.item.wrong;
+          const optB = s.swap ? s.item.wrong : s.item.right;
+          return `
+            <div class="pt-q-card" data-pidx="${idx}">
+              <div class="pt-q-head">
+                <strong>#${idx + 1}. Chọn câu tiếng Anh đúng &amp; tự nhiên (${esc(stripMd(s.item.trap))})</strong>
+                <span class="badge">${esc(s.item.cefr)} · Unit ${s.item.unitId}</span>
+              </div>
+              <div class="pt-opts">
+                <button type="button" class="pt-opt-btn" data-pidx="${idx}" data-side="A"><strong>A.</strong> ${inlineMd(optA)}</button>
+                <button type="button" class="pt-opt-btn" data-pidx="${idx}" data-side="B"><strong>B.</strong> ${inlineMd(optB)}</button>
+              </div>
+              <div id="pfFb_${idx}"></div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <div class="card" style="text-align:center;">
+        <button type="button" class="btn btn-primary" id="pfNextSetBtn">🔄 Lượt mới (10 bẫy khác)</button>
+      </div>
+    `;
+
+    document.getElementById('pfBackBtn').addEventListener('click', renderDashboard);
+    document.getElementById('pfNextSetBtn').addEventListener('click', () => renderPitfallClinicView(stageFilter));
+    main.querySelectorAll('[data-pfs]').forEach(btn => {
+      btn.addEventListener('click', () => renderPitfallClinicView(btn.dataset.pfs));
+    });
+    main.querySelectorAll('.pt-opt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.pidx, 10);
+        const s = session[idx];
+        if (s.answered) return;
+        s.answered = true;
+        answeredCount++;
+        const rightSide = s.swap ? 'A' : 'B';
+        const isOk = btn.dataset.side === rightSide;
+        if (isOk) score++;
+        playTone(isOk ? 'ok' : 'err');
+        main.querySelectorAll(`.pt-opt-btn[data-pidx="${idx}"]`).forEach(b => {
+          b.disabled = true;
+          if (b.dataset.side === rightSide) b.classList.add('correct');
+          else if (b.dataset.side === btn.dataset.side && !isOk) b.classList.add('wrong');
+        });
+        document.getElementById('pfScoreBar').textContent = `Điểm lượt này: ${score} / ${session.length} (đã trả lời ${answeredCount}/${session.length})`;
+        const fb = document.getElementById(`pfFb_${idx}`);
+        fb.innerHTML = `<div class="feedback-box ${isOk ? 'ok' : 'err'}" style="margin-top:8px;">
+          ${isOk ? 'Chuẩn xác!' : 'Chưa đúng — xem câu chuẩn màu xanh nhé.'} ${inlineMd(s.item.reason)}
+          <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="tts-btn" data-speak="${esc(s.item.right)}">🔊 Nghe câu chuẩn</button>
+            <button type="button" class="btn btn-sm" data-goto="${s.item.unitId}">→ Học lại Unit ${s.item.unitId}</button>
+          </div>
+        </div>`;
+        fb.querySelector('[data-speak]').addEventListener('click', (e) => speakFi(e.currentTarget.dataset.speak, e.currentTarget));
+        fb.querySelector('[data-goto]').addEventListener('click', () => openUnit(s.item.unitId));
+        if (answeredCount === session.length) { recordStudyActivity(); playTone('done'); }
+      });
+    });
+  }
+
+  /* ================= Open Unit ================= */
+  async function openUnit(unitId, tab) {
+    stopSpeaking();
+    const meta = CATALOG.units.find(u => u.id === unitId);
+    if (!meta) return;
+
+    state.lastUnitId = unitId;
+    saveState();
+    activeStageFilter = meta.stage;
+    renderStageTabs();
+
+    const main = document.getElementById('mainContent');
+    if (!STAGE_CACHE[meta.stage]) {
+      main.innerHTML = `<div class="loading-state">Loading Stage ${meta.stage} (${esc(meta.cefr)}) units&hellip;</div>`;
+    }
+
+    try {
+      const units = await loadStage(meta.stage);
+      const found = units.find(u => u.id === unitId);
+      if (!found) throw new Error('Unit not found in stage bundle.');
+      currentUnit = found;
+      currentTab = tab || 'learn';
+      initGamesForUnit(found);
+      renderUnitList();
+      renderUnitWorkspace();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      main.innerHTML = `<div class="card card-orange"><h2>Could not load unit</h2><p>${esc(err.message)}</p></div>`;
+    }
+  }
+
+  function initGamesForUnit(unit) {
+    fcState.idx = 0;
+    fcState.flipped = false;
+    rebuildFlashcardQueue(unit);
+
+    quizState.finished = false;
+    quizState.score = 0;
+    quizState.streak = 0;
+    quizState.idx = 0;
+    quizState.answered = false;
+    quizState.pool = buildQuizPool(unit);
+
+    builderState.items = buildSentenceItems(unit);
+    builderState.idx = 0;
+    builderState.picked = [];
+    builderState.checked = false;
+
+    clozeState.items = buildClozeItems(unit);
+    clozeState.idx = 0;
+    clozeState.checked = false;
+    clozeState.reveal = false;
+  }
+
+  function rebuildFlashcardQueue(unit) {
+    const all = getAllUnitVocab(unit);
+    let items;
+    if (fcState.deck === 'core') items = unit.coreVocab || [];
+    else if (fcState.deck === 'glossary') items = all.filter(w => w.cat === 'glossary');
+    else if (fcState.deck === 'unmastered') items = all.filter(w => !state.masteredWords[`${unit.id}:${w.n}`]);
+    else items = all;
+    if (items.length === 0) items = all;
+    fcState.queue = shuffle(items);
+    fcState.idx = 0;
+    fcState.flipped = false;
+  }
+
+  function buildQuizPool(unit) {
+    const core = unit.coreVocab || [];
+    const src = core.length >= 4 ? core : getAllUnitVocab(unit);
+    return shuffle(src).slice(0, Math.min(10, src.length));
+  }
+
+  function buildSentenceItems(unit) {
+    const list = [];
+    (unit.patterns || []).forEach(p => {
+      const cleanFi = cleanForSpeech(p.kirjakieli);
+      const words = cleanFi.replace(/[.!?,;:—–]/g, ' ').split(/\s+/).filter(Boolean);
+      if (words.length >= 3 && words.length <= 14) {
+        list.push({ fi: stripMd(p.kirjakieli).replace(/\[|\]/g, ''), en: stripMd(p.english), tag: p.tag || 'Pattern' });
+      }
+    });
+    (unit.coreVocab || []).forEach(v => {
+      const words = cleanForSpeech(v.example).replace(/[.!?,;:—–]/g, ' ').split(/\s+/).filter(Boolean);
+      if (words.length >= 3 && words.length <= 12 && v.sentenceEn) {
+        list.push({ fi: stripMd(v.example), en: stripMd(v.sentenceEn), tag: `Word #${v.n}` });
+      }
+    });
+    return shuffle(list).slice(0, 12);
+  }
+
+  function buildClozeItems(unit) {
+    const list = [];
+    (unit.coreVocab || []).forEach(v => {
+      const target = v.word.split(/[\/,]/)[0].trim();
+      if (!target || target.length < 3 || target.includes(' ')) return;
+      const rx = new RegExp(`(^|[^a-zA-ZåäöÅÄÖ])(${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?=[^a-zA-ZåäöÅÄÖ]|$)`, 'i');
+      if (rx.test(v.example)) {
+        list.push({
+          n: v.n,
+          target,
+          masked: v.example.replace(rx, '$1______'),
+          full: v.example,
+          meaning: v.meaning,
+          sentenceEn: v.sentenceEn,
+          stems: v.stems
+        });
+      }
+    });
+    return shuffle(list).slice(0, 15);
+  }
+
+  /* ================= Render Unit Workspace ================= */
+  function renderUnitWorkspace() {
+    const u = currentUnit;
+    if (!u) return;
+    const main = document.getElementById('mainContent');
+    const done = !!state.completedUnits[u.id];
+    const totalW = (u.coreVocab.length + u.glossary.length) || 90;
+    const mastered = getMasteredCountForUnit(u.id, totalW);
+    const pct = Math.round((mastered / totalW) * 100);
+
+    main.innerHTML = `
+      <header class="unit-header">
+        <div class="unit-header-top">
+          <div class="unit-badges">
+            <span class="badge">Stage ${u.stage}</span>
+            <span class="badge badge-orange">${esc(u.cefr)}</span>
+            <span class="badge badge-green">90 Words</span>
+          </div>
+          <div class="unit-nav-btns">
+            <button type="button" class="btn btn-sm" id="prevUnitBtn" ${u.id <= 1 ? 'disabled' : ''}>← Prev</button>
+            <button type="button" class="btn btn-sm" id="nextUnitBtn" ${u.id >= CATALOG.totalUnits ? 'disabled' : ''}>Next →</button>
+            <button type="button" class="btn btn-sm ${done ? 'btn-green' : 'btn-primary'}" id="toggleCompleteBtn">
+              ${done ? '✓ Completed' : 'Mark Complete'}
+            </button>
+          </div>
+        </div>
+        <h1>Unit ${u.id}: ${esc(u.fiTitle)} <button type="button" class="tts-btn" id="speakTitleBtn" title="Listen to unit title">🔊</button></h1>
+        <div class="en-sub">${esc(u.enTitle)}</div>
+        <div class="unit-progress-wrap">
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <span><strong>${mastered}/${totalW}</strong> words mastered (${pct}%)</span>
+        </div>
+      </header>
+
+      <nav class="unit-tabs" role="tablist">
+        <button type="button" class="unit-tab ${currentTab === 'learn' ? 'active' : ''}" data-tab="learn">📖 Learn &amp; Grammar</button>
+        <button type="button" class="unit-tab ${currentTab === 'vocab' ? 'active' : ''}" data-tab="vocab">🖼️ Vocabulary (${totalW})</button>
+        <button type="button" class="unit-tab ${currentTab === 'games' ? 'active' : ''}" data-tab="games">🎮 Practice Games</button>
+        <button type="button" class="unit-tab ${currentTab === 'dialogue' ? 'active' : ''}" data-tab="dialogue">💬 Dialogue &amp; Reading</button>
+        <button type="button" class="unit-tab ${currentTab === 'exercises' ? 'active' : ''}" data-tab="exercises">✍️ Exercises &amp; Key</button>
+      </nav>
+
+      <div id="tabPanel"></div>
+    `;
+
+    document.getElementById('prevUnitBtn').addEventListener('click', () => openUnit(u.id - 1, currentTab));
+    document.getElementById('nextUnitBtn').addEventListener('click', () => openUnit(u.id + 1, currentTab));
+    document.getElementById('speakTitleBtn').addEventListener('click', (e) => speakFi(u.fiTitle, e.currentTarget));
+    document.getElementById('toggleCompleteBtn').addEventListener('click', () => {
+      state.completedUnits[u.id] = !state.completedUnits[u.id];
+      saveState();
+      renderUnitList();
+      renderUnitWorkspace();
+      showToast(state.completedUnits[u.id] ? `Unit ${u.id} marked complete!` : `Unit ${u.id} unmarked.`);
+    });
+
+    main.querySelectorAll('.unit-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        stopSpeaking();
+        currentTab = btn.dataset.tab;
+        main.querySelectorAll('.unit-tab').forEach(b => b.classList.toggle('active', b === btn));
+        renderActiveTab();
+      });
+    });
+
+    renderActiveTab();
+  }
+
+  function renderActiveTab() {
+    const panel = document.getElementById('tabPanel');
+    if (!panel || !currentUnit) return;
+    if (currentTab === 'learn') renderLearnTab(panel, currentUnit);
+    else if (currentTab === 'vocab') renderVocabTab(panel, currentUnit);
+    else if (currentTab === 'games') renderGamesTab(panel, currentUnit);
+    else if (currentTab === 'dialogue') renderDialogueTab(panel, currentUnit);
+    else if (currentTab === 'exercises') renderExercisesTab(panel, currentUnit);
+  }
+
+  /* ================= TAB 1: Learn & Grammar ================= */
+  function renderLearnTab(panel, u) {
+    const warmupAns = u.answers && u.answers.warmupAnswerMd;
+    const objHtml = (u.objectives || []).map((o, idx) => {
+      const k = `${u.id}:obj:${idx}`;
+      return `<li><label><input type="checkbox" data-obj="${k}" ${state.checkedObjectives[k] ? 'checked' : ''}><span>${inlineMd(o)}</span></label></li>`;
+    }).join('');
+
+    const warmupHtml = (u.warmup || []).map(w => `<li>${inlineMd(w)}</li>`).join('');
+
+    const pitfallsHtml = (u.grammarPitfalls && u.grammarPitfalls.length)
+      ? `<div class="table-scroll"><table>
+          <thead><tr><th>#</th><th>Trap</th><th>Wrong</th><th>Right</th><th>Reason</th></tr></thead>
+          <tbody>${u.grammarPitfalls.map(p => `
+            <tr>
+              <td><strong>${esc(p.num)}</strong></td>
+              <td><strong>${inlineMd(p.trap)}</strong></td>
+              <td class="pitfall-wrong">${inlineMd(p.wrong)}</td>
+              <td class="pitfall-right">${inlineMd(p.right)}</td>
+              <td>${inlineMd(p.reason)}</td>
+            </tr>
+          `).join('')}</tbody>
+        </table></div>`
+      : mdToHtml(u.grammarPitfallsMd);
+
+    const patternsHtml = (u.patterns || []).map((p, idx) => `
+      <div class="pattern-card">
+        ${p.tag ? `<div class="pattern-tag">${esc(p.tag)}</div>` : ''}
+        <div class="pattern-row">
+          <span class="pattern-fi"><strong>Standard:</strong> ${inlineMd(p.kirjakieli)}</span>
+          <button type="button" class="tts-btn" data-speak="${esc(p.kirjakieli)}">🔊 Listen</button>
+        </div>
+        <div class="pattern-row">
+          <span class="pattern-puhe"><strong>Natural Spoken:</strong> ${inlineMd(p.puhekieli)}</span>
+          <button type="button" class="tts-btn" data-speak="${esc(p.puhekieli)}">🔊 Spoken</button>
+        </div>
+        <div class="pattern-en">🇻🇳 ${inlineMd(p.english)}</div>
+      </div>
+    `).join('');
+
+    panel.innerHTML = `
+      <section class="card card-blue">
+        <h2>1. Objectives &amp; Spiral Warm-Up</h2>
+        <ul class="checklist" style="margin-bottom:16px;">${objHtml}</ul>
+        ${warmupHtml ? `
+          <h3>5-Minute Warm-Up Review</h3>
+          <div class="md-body"><ol>${warmupHtml}</ol></div>
+          ${warmupAns ? `
+            <button type="button" class="btn btn-sm btn-green" id="toggleWarmupAnsBtn">Show Warm-Up Answers</button>
+            <div id="warmupAnsBox" class="answer-drawer hidden md-body">${mdToHtml(warmupAns)}</div>
+          ` : ''}
+        ` : ''}
+      </section>
+
+      <section class="card">
+        <h2>2. ${esc(u.grammarHeading || 'Core Grammar')}</h2>
+        <div class="md-body">${mdToHtml(u.grammarMd)}</div>
+      </section>
+
+      ${pitfallsHtml ? `
+      <section class="card card-orange">
+        <h2>⚠️ Common Grammar Pitfalls</h2>
+        <div class="md-body">${pitfallsHtml}</div>
+      </section>` : ''}
+
+      <section class="card card-green">
+        <h2>3. Mẫu câu giao tiếp cốt lõi (Standard ↔ Natural Spoken)</h2>
+        <div class="pattern-grid">${patternsHtml}</div>
+      </section>
+    `;
+
+    panel.querySelectorAll('[data-obj]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        state.checkedObjectives[cb.dataset.obj] = cb.checked;
+        saveState();
+      });
+    });
+
+    const wBtn = document.getElementById('toggleWarmupAnsBtn');
+    const wBox = document.getElementById('warmupAnsBox');
+    if (wBtn && wBox) {
+      wBtn.addEventListener('click', () => {
+        const hidden = wBox.classList.toggle('hidden');
+        wBtn.textContent = hidden ? 'Show Warm-Up Answers' : 'Hide Warm-Up Answers';
+      });
+    }
+
+    panel.querySelectorAll('[data-speak]').forEach(btn => {
+      btn.addEventListener('click', () => speakFi(btn.dataset.speak, btn));
+    });
+  }
+
+  /* ================= TAB 2: Vocabulary & Pictures ================= */
+  function renderVocabTab(panel, u) {
+    const all = getAllUnitVocab(u);
+    const filtered = all.filter(item => {
+      if (vocabCatFilter === 'unmastered' && state.masteredWords[`${u.id}:${item.n}`]) return false;
+      if (vocabCatFilter !== 'all' && vocabCatFilter !== 'unmastered' && item.cat !== vocabCatFilter) return false;
+      if (vocabQuery) {
+        const q = vocabQuery.toLowerCase();
+        const hay = `${item.word} ${item.meaning} ${item.example} ${item.sentenceEn}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const vpHtml = (u.vocabPitfalls && u.vocabPitfalls.length)
+      ? `<div class="table-scroll"><table>
+          <thead><tr><th>#</th><th>Confusable Words</th><th>Key Distinction</th><th>Example</th></tr></thead>
+          <tbody>${u.vocabPitfalls.map(p => `
+            <tr>
+              <td><strong>${esc(p.num)}</strong></td>
+              <td><strong>${inlineMd(p.words)}</strong></td>
+              <td>${inlineMd(p.distinction)}</td>
+              <td>${inlineMd(p.example)}</td>
+            </tr>
+          `).join('')}</tbody>
+        </table></div>`
+      : mdToHtml(u.vocabPitfallsMd);
+
+    panel.innerHTML = `
+      <div class="vocab-toolbar">
+        <div class="filter-pills">
+          ${[
+            ['all', `All (${all.length})`],
+            ['core', `Core (${(u.coreVocab || []).filter(x => x.cat === 'core').length})`],
+            ['collocation', `Phrases (${(u.coreVocab || []).filter(x => x.cat === 'collocation').length})`],
+            ['puhekieli', `Spoken (${(u.coreVocab || []).filter(x => x.cat === 'puhekieli').length})`],
+            ['glossary', `Glossary (${(u.glossary || []).length})`],
+            ['unmastered', 'Unmastered']
+          ].map(([k, lbl]) => `<button type="button" class="pill-btn ${vocabCatFilter === k ? 'active' : ''}" data-cat="${k}">${lbl}</button>`).join('')}
+        </div>
+        <input type="search" class="vocab-search" id="vocabSearchInput" placeholder="Filter words in this unit..." value="${esc(vocabQuery)}">
+      </div>
+
+      ${filtered.length === 0
+        ? `<div class="card"><p style="margin:0;color:var(--muted);">No words match your current filter. Try switching to <strong>All</strong> or clearing the search box.</p></div>`
+        : `<div class="vocab-grid" id="vocabGrid">
+            ${filtered.map(item => {
+              const mk = `${u.id}:${item.n}`;
+              const mastered = !!state.masteredWords[mk];
+              const catBadge = item.cat === 'puhekieli' ? 'Spoken' : item.cat === 'collocation' ? 'Phrase' : item.cat === 'glossary' ? 'Glossary' : 'Core';
+              return `
+                <article class="vocab-card ${mastered ? 'mastered' : ''}" data-vn="${item.n}">
+                  <div class="vocab-top">
+                    ${renderPicTile(item, false)}
+                    <div class="vocab-head">
+                      <div class="vocab-num-row">
+                        <span class="vocab-num">#${item.n}</span>
+                        <span class="badge ${item.cat === 'puhekieli' ? 'badge-orange' : item.cat === 'glossary' ? 'badge-green' : ''}">${catBadge}</span>
+                      </div>
+                      <div class="vocab-word">${esc(item.word)}</div>
+                      ${item.stems ? `<div class="vocab-stems">${esc(item.stems)}</div>` : ''}
+                      <div class="vocab-meaning">${esc(item.meaning)}</div>
+                    </div>
+                  </div>
+                  ${item.example ? `
+                    <div class="vocab-example-box">
+                      <div class="vocab-ex-fi">${inlineMd(item.example)}</div>
+                      ${item.sentenceEn ? `<div class="vocab-ex-en">${inlineMd(item.sentenceEn)}</div>` : ''}
+                    </div>
+                  ` : ''}
+                  <div class="vocab-actions">
+                    <div class="vocab-btns">
+                      <button type="button" class="tts-btn" data-speak="${esc(item.word)}">🔊 Word</button>
+                      ${item.example ? `<button type="button" class="tts-btn" data-speak="${esc(item.example)}">🔊 Sent.</button>` : ''}
+                      <button type="button" class="btn btn-sm" data-photo="${item.n}" title="Fetch optional free photo from Wikipedia">📷 Photo</button>
+                    </div>
+                    <label class="master-check">
+                      <input type="checkbox" data-master="${mk}" ${mastered ? 'checked' : ''}>
+                      <span>${mastered ? 'Mastered' : 'Know it'}</span>
+                    </label>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>`
+      }
+
+      ${vpHtml ? `
+      <section class="card card-orange">
+        <h2>⚠️ Common Vocabulary Pitfalls</h2>
+        <div class="md-body">${vpHtml}</div>
+      </section>` : ''}
+    `;
+
+    panel.querySelectorAll('.pill-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        vocabCatFilter = btn.dataset.cat;
+        renderVocabTab(panel, u);
+      });
+    });
+
+    const vSearch = document.getElementById('vocabSearchInput');
+    if (vSearch) {
+      vSearch.addEventListener('input', () => {
+        vocabQuery = vSearch.value;
+        renderVocabTab(panel, u);
+        const nf = document.getElementById('vocabSearchInput');
+        if (nf) { nf.focus(); nf.setSelectionRange(nf.value.length, nf.value.length); }
+      });
+    }
+
+    panel.querySelectorAll('[data-speak]').forEach(btn => {
+      btn.addEventListener('click', () => speakFi(btn.dataset.speak, btn));
+    });
+
+    panel.querySelectorAll('[data-photo]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const n = parseInt(btn.dataset.photo, 10);
+        const item = all.find(x => x.n === n);
+        const card = btn.closest('.vocab-card');
+        const tile = card && card.querySelector('.pic-tile');
+        if (item && tile) fetchWikiPhoto(item, tile, btn);
+      });
+    });
+
+    panel.querySelectorAll('[data-master]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        state.masteredWords[cb.dataset.master] = cb.checked;
+        saveState();
+        const card = cb.closest('.vocab-card');
+        if (card) card.classList.toggle('mastered', cb.checked);
+        cb.nextElementSibling.textContent = cb.checked ? 'Mastered' : 'Know it';
+        // Update header bar & sidebar silently
+        const totalW = (u.coreVocab.length + u.glossary.length) || 90;
+        const m = getMasteredCountForUnit(u.id, totalW);
+        const p = Math.round((m / totalW) * 100);
+        const fill = document.querySelector('.unit-header .progress-fill');
+        const txt = document.querySelector('.unit-progress-wrap span');
+        if (fill) fill.style.width = `${p}%`;
+        if (txt) txt.innerHTML = `<strong>${m}/${totalW}</strong> words mastered (${p}%)`;
+        renderUnitList();
+      });
+    });
+  }
+
+  /* ================= TAB 3: Practice Games ================= */
+  function renderGamesTab(panel, u) {
+    panel.innerHTML = `
+      <div class="game-modes">
+        <button type="button" class="game-mode-btn ${currentGame === 'flashcards' ? 'active' : ''}" data-game="flashcards">🃏 Visual Flashcards</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'quiz' ? 'active' : ''}" data-game="quiz">🎧 Listening &amp; Picture Quiz</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'builder' ? 'active' : ''}" data-game="builder">🧩 Sentence Builder</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'cloze' ? 'active' : ''}" data-game="cloze">⌨️ Cloze Typing Drill</button>
+      </div>
+      <div id="gameStage" class="card"></div>
+    `;
+    panel.querySelectorAll('.game-mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        stopSpeaking();
+        currentGame = btn.dataset.game;
+        renderGamesTab(panel, u);
+      });
+    });
+
+    const stage = document.getElementById('gameStage');
+    if (currentGame === 'flashcards') renderFlashcards(stage, u);
+    else if (currentGame === 'quiz') renderQuiz(stage, u);
+    else if (currentGame === 'builder') renderSentenceBuilder(stage, u);
+    else if (currentGame === 'cloze') renderCloze(stage, u);
+  }
+
+  function renderFlashcards(stage, u) {
+    if (!fcState.queue.length) rebuildFlashcardQueue(u);
+    const card = fcState.queue[fcState.idx];
+    const showFiFirst = fcState.dir === 'fi-en';
+
+    stage.innerHTML = `
+      <div class="flashcard-stage">
+        <div class="flashcard-controls">
+          <select id="fcDeck" class="btn btn-sm">
+            <option value="core" ${fcState.deck === 'core' ? 'selected' : ''}>Core (${(u.coreVocab || []).length})</option>
+            <option value="glossary" ${fcState.deck === 'glossary' ? 'selected' : ''}>Glossary (${(u.glossary || []).length})</option>
+            <option value="all" ${fcState.deck === 'all' ? 'selected' : ''}>All (${(u.coreVocab || []).length + (u.glossary || []).length})</option>
+            <option value="unmastered" ${fcState.deck === 'unmastered' ? 'selected' : ''}>Unmastered Only</option>
+          </select>
+          <select id="fcDir" class="btn btn-sm">
+            <option value="fi-en" ${fcState.dir === 'fi-en' ? 'selected' : ''}>EN → VI</option>
+            <option value="en-fi" ${fcState.dir === 'en-fi' ? 'selected' : ''}>VI → EN</option>
+          </select>
+          <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="checkbox" id="fcAutoAudio" ${fcState.autoAudio ? 'checked' : ''}> Auto-play audio
+          </label>
+          <span class="badge">${fcState.idx + 1} / ${fcState.queue.length}</span>
+        </div>
+
+        <div class="flashcard ${fcState.flipped ? 'flipped' : ''}" id="fcBox">
+          ${renderPicTile(card, true)}
+          ${!fcState.flipped
+            ? (showFiFirst
+                ? `<div class="fc-word">${esc(card.word)}</div>
+                   ${card.stems ? `<div class="fc-stems">${esc(card.stems)}</div>` : ''}
+                   <button type="button" class="tts-btn" id="fcSpeakFront">🔊 Listen</button>
+                   <div class="fc-hint">Click card to reveal meaning &amp; example</div>`
+                : `<div class="fc-meaning">${esc(card.meaning)}</div>
+                   ${card.sentenceEn ? `<div class="fc-example-en">${inlineMd(card.sentenceEn)}</div>` : ''}
+                   <div class="fc-hint">Say it in Finnish, then click to flip!</div>`)
+            : `<div class="fc-word">${esc(card.word)}</div>
+               ${card.stems ? `<div class="fc-stems">(${esc(card.stems)})</div>` : ''}
+               <div class="fc-meaning">${esc(card.meaning)}</div>
+               ${card.example ? `<div class="fc-example">${inlineMd(card.example)}</div>` : ''}
+               ${card.sentenceEn ? `<div class="fc-example-en">${inlineMd(card.sentenceEn)}</div>` : ''}
+               <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;">
+                 <button type="button" class="tts-btn" id="fcSpeakWord">🔊 Word</button>
+                 ${card.example ? `<button type="button" class="tts-btn" id="fcSpeakSent">🔊 Sentence</button>` : ''}
+               </div>`
+          }
+        </div>
+
+        <div class="fc-actions">
+          <button type="button" class="btn btn-orange" id="fcAgainBtn">🔁 Practice Again</button>
+          <button type="button" class="btn" id="fcFlipBtn">${fcState.flipped ? 'Show Front' : 'Flip Card'}</button>
+          <button type="button" class="btn btn-green" id="fcGotItBtn">✓ Got It (Mastered)</button>
+        </div>
+      </div>
+    `;
+
+    const speakFront = document.getElementById('fcSpeakFront');
+    if (speakFront) speakFront.addEventListener('click', (e) => { e.stopPropagation(); speakFi(card.word, speakFront); });
+    const speakW = document.getElementById('fcSpeakWord');
+    if (speakW) speakW.addEventListener('click', (e) => { e.stopPropagation(); speakFi(card.word, speakW); });
+    const speakS = document.getElementById('fcSpeakSent');
+    if (speakS) speakS.addEventListener('click', (e) => { e.stopPropagation(); speakFi(card.example, speakS); });
+
+    const flip = () => {
+      fcState.flipped = !fcState.flipped;
+      renderFlashcards(stage, u);
+      if (fcState.flipped && fcState.autoAudio) speakFi(card.word);
+    };
+    document.getElementById('fcBox').addEventListener('click', flip);
+    document.getElementById('fcFlipBtn').addEventListener('click', flip);
+
+    document.getElementById('fcDeck').addEventListener('change', (e) => {
+      fcState.deck = e.target.value;
+      rebuildFlashcardQueue(u);
+      renderFlashcards(stage, u);
+    });
+    document.getElementById('fcDir').addEventListener('change', (e) => {
+      fcState.dir = e.target.value;
+      fcState.flipped = false;
+      renderFlashcards(stage, u);
+    });
+    document.getElementById('fcAutoAudio').addEventListener('change', (e) => {
+      fcState.autoAudio = e.target.checked;
+    });
+
+    document.getElementById('fcAgainBtn').addEventListener('click', () => {
+      // Re-insert 3 cards later
+      const current = fcState.queue.splice(fcState.idx, 1)[0];
+      const insertAt = Math.min(fcState.queue.length, fcState.idx + 3);
+      fcState.queue.splice(insertAt, 0, current);
+      if (fcState.idx >= fcState.queue.length) fcState.idx = 0;
+      fcState.flipped = false;
+      renderFlashcards(stage, u);
+      if (fcState.autoAudio && showFiFirst) speakFi(fcState.queue[fcState.idx].word);
+    });
+
+    document.getElementById('fcGotItBtn').addEventListener('click', () => {
+      state.masteredWords[`${u.id}:${card.n}`] = true;
+      saveState();
+      renderUnitList();
+      fcState.idx = (fcState.idx + 1) % fcState.queue.length;
+      fcState.flipped = false;
+      renderFlashcards(stage, u);
+      showToast(`Marked "${card.word}" as mastered!`);
+      if (fcState.autoAudio && showFiFirst) speakFi(fcState.queue[fcState.idx].word);
+    });
+  }
+
+  function renderQuiz(stage, u) {
+    if (quizState.finished) {
+      stage.innerHTML = `
+        <div class="quiz-box" style="text-align:center;padding:20px 0;">
+          <div style="font-size:48px;margin-bottom:8px;">🎉</div>
+          <h2 style="margin:0 0 8px;color:var(--blue-deep);">Quiz Complete!</h2>
+          <p style="font-size:18px;margin:0 0 18px;">Score: <strong style="color:var(--green);">${quizState.score} / ${quizState.pool.length}</strong></p>
+          <button type="button" class="btn btn-primary" id="quizRestartBtn">Play Another Round</button>
+        </div>
+      `;
+      document.getElementById('quizRestartBtn').addEventListener('click', () => {
+        quizState.pool = buildQuizPool(u);
+        quizState.idx = 0; quizState.score = 0; quizState.streak = 0; quizState.finished = false; quizState.answered = false;
+        renderQuiz(stage, u);
+      });
+      return;
+    }
+
+    const item = quizState.pool[quizState.idx];
+    const allChoices = (u.coreVocab && u.coreVocab.length >= 4) ? u.coreVocab : getAllUnitVocab(u);
+    if (!item._opts) {
+      const distractors = shuffle(allChoices.filter(x => x.n !== item.n)).slice(0, 3);
+      item._opts = shuffle([item].concat(distractors));
+    }
+
+    stage.innerHTML = `
+      <div class="quiz-box">
+        <div class="quiz-score-bar">
+          <span>Question ${quizState.idx + 1} / ${quizState.pool.length}</span>
+          <span>Score: <strong>${quizState.score}</strong> &middot; Streak: <strong>${quizState.streak}🔥</strong></span>
+          <select id="quizModeSel" class="btn btn-sm">
+            <option value="listen" ${quizState.mode === 'listen' ? 'selected' : ''}>Audio → Meaning</option>
+            <option value="picture" ${quizState.mode === 'picture' ? 'selected' : ''}>Meaning → EN</option>
+          </select>
+        </div>
+
+        <div class="quiz-prompt">
+          ${renderPicTile(item, true)}
+          ${quizState.mode === 'listen'
+            ? `<div style="font-size:24px;font-weight:700;color:var(--blue-deep);margin:6px 0;">${esc(item.word)}</div>
+               ${item.stems ? `<div style="font-size:13px;color:var(--muted);margin-bottom:8px;">${esc(item.stems)}</div>` : ''}
+               <button type="button" class="tts-btn" id="quizPlayBtn">🔊 Play Pronunciation</button>`
+            : `<div style="font-size:21px;font-weight:700;color:var(--green);margin:6px 0;">${esc(item.meaning)}</div>
+               <div style="font-size:13px;color:var(--muted);">Choose the matching Finnish word</div>`
+          }
+        </div>
+
+        <div class="quiz-options">
+          ${item._opts.map(opt => `
+            <button type="button" class="quiz-opt" data-opt="${opt.n}">
+              ${quizState.mode === 'listen' ? esc(opt.meaning) : esc(opt.word)}
+            </button>
+          `).join('')}
+        </div>
+
+        <div id="quizFeedback"></div>
+        <div style="text-align:right;">
+          <button type="button" class="btn btn-primary hidden" id="quizNextBtn">Next Question →</button>
+        </div>
+      </div>
+    `;
+
+    const playBtn = document.getElementById('quizPlayBtn');
+    if (playBtn) playBtn.addEventListener('click', () => speakFi(item.word, playBtn));
+
+    document.getElementById('quizModeSel').addEventListener('change', (e) => {
+      quizState.mode = e.target.value;
+      quizState.pool = buildQuizPool(u);
+      quizState.idx = 0; quizState.score = 0; quizState.streak = 0;
+      renderQuiz(stage, u);
+    });
+
+    stage.querySelectorAll('.quiz-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (quizState.answered) return;
+        quizState.answered = true;
+        const picked = parseInt(btn.dataset.opt, 10);
+        const correct = picked === item.n;
+        stage.querySelectorAll('.quiz-opt').forEach(b => {
+          b.disabled = true;
+          const bn = parseInt(b.dataset.opt, 10);
+          if (bn === item.n) b.classList.add('correct');
+          else if (bn === picked) b.classList.add('wrong');
+        });
+        const fb = document.getElementById('quizFeedback');
+        if (correct) {
+          quizState.score++;
+          quizState.streak++;
+          fb.innerHTML = `<div class="feedback-box ok">✓ Correct! <strong>${esc(item.word)}</strong> = ${esc(item.meaning)}${item.example ? `<br><small>${inlineMd(item.example)}</small>` : ''}</div>`;
+        } else {
+          quizState.streak = 0;
+          fb.innerHTML = `<div class="feedback-box err">✗ Not quite. Correct answer: <strong>${esc(item.word)}</strong> = ${esc(item.meaning)}</div>`;
+        }
+        speakFi(item.word);
+        const nb = document.getElementById('quizNextBtn');
+        nb.classList.remove('hidden');
+        nb.textContent = quizState.idx + 1 >= quizState.pool.length ? 'See Score →' : 'Next Question →';
+      });
+    });
+
+    document.getElementById('quizNextBtn').addEventListener('click', () => {
+      quizState.answered = false;
+      if (quizState.idx + 1 >= quizState.pool.length) quizState.finished = true;
+      else quizState.idx++;
+      renderQuiz(stage, u);
+    });
+  }
+
+  function renderSentenceBuilder(stage, u) {
+    if (!builderState.items.length) {
+      stage.innerHTML = `<p style="color:var(--muted);">No short sentences available in this unit for scrambling.</p>`;
+      return;
+    }
+    const item = builderState.items[builderState.idx];
+    if (!item._tokens) {
+      item._targetWords = item.fi.replace(/\s+/g, ' ').trim().split(' ');
+      item._tokens = shuffle(item._targetWords.map((w, i) => ({ w, id: i })));
+    }
+    const pickedIds = new Set(builderState.picked.map(t => t.id));
+
+    stage.innerHTML = `
+      <div class="quiz-box">
+        <div class="quiz-score-bar">
+          <span>Sentence ${builderState.idx + 1} / ${builderState.items.length}</span>
+          <span class="badge">${esc(item.tag)}</span>
+        </div>
+        <div class="quiz-prompt" style="text-align:left;">
+          <div style="font-size:12px;font-weight:700;color:var(--blue);text-transform:uppercase;">Build this sentence in Finnish:</div>
+          <div style="font-size:18px;font-weight:700;color:var(--ink);margin:6px 0;">${esc(item.en)}</div>
+          <button type="button" class="tts-btn" id="builderHintAudio">🔊 Audio Hint</button>
+        </div>
+
+        <div class="builder-zone" id="builderZone">
+          ${builderState.picked.length === 0
+            ? '<span style="color:var(--muted);font-size:13.5px;">Click words below in order&hellip;</span>'
+            : builderState.picked.map((t, pos) => `<button type="button" class="word-chip in-answer" data-rm="${pos}">${esc(t.w)}</button>`).join('')}
+        </div>
+
+        <div class="builder-bank">
+          ${item._tokens.map(t => `<button type="button" class="word-chip ${pickedIds.has(t.id) ? 'used' : ''}" data-add="${t.id}">${esc(t.w)}</button>`).join('')}
+        </div>
+
+        <div id="builderFeedback"></div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="builderCheckBtn">Check Sentence</button>
+          <button type="button" class="btn" id="builderClearBtn">Clear</button>
+          <button type="button" class="btn btn-orange" id="builderRevealBtn">Reveal</button>
+          <button type="button" class="btn btn-green" id="builderNextBtn" style="margin-left:auto;">Next Sentence →</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('builderHintAudio').addEventListener('click', (e) => speakFi(item.fi, e.currentTarget));
+    stage.querySelectorAll('[data-add]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = parseInt(btn.dataset.add, 10);
+        const tok = item._tokens.find(t => t.id === id);
+        if (tok) { builderState.picked.push(tok); renderSentenceBuilder(stage, u); }
+      });
+    });
+    stage.querySelectorAll('[data-rm]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        builderState.picked.splice(parseInt(btn.dataset.rm, 10), 1);
+        renderSentenceBuilder(stage, u);
+      });
+    });
+    document.getElementById('builderClearBtn').addEventListener('click', () => {
+      builderState.picked = [];
+      renderSentenceBuilder(stage, u);
+    });
+    document.getElementById('builderCheckBtn').addEventListener('click', () => {
+      const attempt = builderState.picked.map(t => t.w).join(' ');
+      const norm = s => s.toLowerCase().replace(/[.!?,;:—–]/g, '').replace(/\s+/g, ' ').trim();
+      const fb = document.getElementById('builderFeedback');
+      if (norm(attempt) === norm(item.fi)) {
+        fb.innerHTML = `<div class="feedback-box ok">✓ Spot on! <strong>${esc(item.fi)}</strong></div>`;
+        speakFi(item.fi);
+      } else {
+        fb.innerHTML = `<div class="feedback-box err">Not quite the same order yet. Try adjusting the word chips or click <strong>Reveal</strong>.</div>`;
+      }
+    });
+    document.getElementById('builderRevealBtn').addEventListener('click', () => {
+      const fb = document.getElementById('builderFeedback');
+      fb.innerHTML = `<div class="feedback-box ok">Model sentence: <strong>${esc(item.fi)}</strong></div>`;
+      speakFi(item.fi);
+    });
+    document.getElementById('builderNextBtn').addEventListener('click', () => {
+      builderState.idx = (builderState.idx + 1) % builderState.items.length;
+      builderState.picked = [];
+      renderSentenceBuilder(stage, u);
+    });
+  }
+
+  function renderCloze(stage, u) {
+    if (!clozeState.items.length) {
+      stage.innerHTML = `<p style="color:var(--muted);">No cloze items generated for this unit.</p>`;
+      return;
+    }
+    const item = clozeState.items[clozeState.idx];
+    stage.innerHTML = `
+      <div class="quiz-box" style="text-align:center;">
+        <div class="quiz-score-bar">
+          <span>Fill-in ${clozeState.idx + 1} / ${clozeState.items.length}</span>
+          <span class="badge">Core #${item.n}</span>
+        </div>
+        <div class="quiz-prompt">
+          <div style="font-size:19px;font-weight:700;color:var(--ink);margin-bottom:8px;">${esc(item.masked)}</div>
+          <div style="font-size:14.5px;color:var(--green);font-weight:600;">Meaning: ${esc(item.meaning)}</div>
+          ${item.sentenceEn ? `<div style="font-size:13px;color:var(--muted);margin-top:4px;">${inlineMd(item.sentenceEn)}</div>` : ''}
+          <div style="margin-top:10px;">
+            <button type="button" class="tts-btn" id="clozeAudioBtn">🔊 Listen to Sentence</button>
+          </div>
+        </div>
+
+        <input type="text" id="clozeInput" class="cloze-input" placeholder="Gõ từ tiếng Anh còn thiếu..." autocomplete="off">
+        <div id="clozeFeedback"></div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
+          <button type="button" class="btn btn-primary" id="clozeCheckBtn">Check</button>
+          <button type="button" class="btn btn-orange" id="clozeRevealBtn">Reveal Answer</button>
+          <button type="button" class="btn btn-green" id="clozeNextBtn">Next →</button>
+        </div>
+      </div>
+    `;
+
+    const inp = document.getElementById('clozeInput');
+    inp.focus();
+    stage.querySelectorAll('[data-ins]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        inp.value += btn.dataset.ins;
+        inp.focus();
+      });
+    });
+    document.getElementById('clozeAudioBtn').addEventListener('click', (e) => speakFi(item.full, e.currentTarget));
+    const check = () => {
+      const val = inp.value.trim().toLowerCase();
+      const fb = document.getElementById('clozeFeedback');
+      if (val === item.target.toLowerCase()) {
+        fb.innerHTML = `<div class="feedback-box ok">✓ Correct! <strong>${esc(item.full)}</strong></div>`;
+        speakFi(item.full);
+      } else {
+        fb.innerHTML = `<div class="feedback-box err">Try again! Hint: starts with <strong>${esc(item.target.slice(0, 2))}…</strong> (${item.target.length} letters)</div>`;
+      }
+    };
+    document.getElementById('clozeCheckBtn').addEventListener('click', check);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
+    document.getElementById('clozeRevealBtn').addEventListener('click', () => {
+      document.getElementById('clozeFeedback').innerHTML = `<div class="feedback-box ok">Answer: <strong>${esc(item.target)}</strong> — ${esc(item.full)}</div>`;
+      speakFi(item.full);
+    });
+    document.getElementById('clozeNextBtn').addEventListener('click', () => {
+      clozeState.idx = (clozeState.idx + 1) % clozeState.items.length;
+      renderCloze(stage, u);
+    });
+  }
+
+  /* ================= TAB 4: Dialogue & Reading ================= */
+  function renderDialogueTab(panel, u) {
+    const speakers = [];
+    (u.dialogue || []).forEach(t => { if (!speakers.includes(t.speaker)) speakers.push(t.speaker); });
+
+    const dShadowKey = `${u.id}:shadow:d`;
+    const rShadowKey = `${u.id}:shadow:r`;
+    const dChecks = state.shadowChecks[dShadowKey] || [false, false, false];
+    const rChecks = state.shadowChecks[rShadowKey] || [false, false, false];
+
+    const dEn = (u.answers && u.answers.dialogueEn) || '';
+    const rEn = (u.answers && u.answers.readingEn) || '';
+
+    panel.innerHTML = `
+      <section class="card card-blue">
+        <div class="dialogue-toolbar">
+          <div>
+            <h2 style="margin:0;">5.1 Dialogue: ${esc(u.dialogueTitle || 'Conversation')}</h2>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <select id="rolePlaySel" class="btn btn-sm" title="Chế độ đóng vai 2 chiều">
+              <option value="all">🎭 Nghe cả 2 vai</option>
+              ${speakers.map(sp => `<option value="${esc(sp)}">🎭 Tôi đóng vai ${esc(sp)}</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-sm btn-primary" id="playFullDialogueBtn">▶ Play Dialogue</button>
+            <button type="button" class="btn btn-sm btn-orange hidden" id="stopDialogueBtn">⏹ Stop</button>
+            <span class="shadow-checks">Shadow:
+              ${[0, 1, 2].map(i => `<label><input type="checkbox" data-shadow="${dShadowKey}" data-si="${i}" ${dChecks[i] ? 'checked' : ''}>×${i + 1}</label>`).join('')}
+            </span>
+          </div>
+        </div>
+
+        <div class="rec-bar">
+          <button type="button" class="btn btn-sm" id="recStartBtn">🎙️ Ghi âm giọng mình</button>
+          <button type="button" class="btn btn-sm btn-orange hidden" id="recStopBtn"><span class="rec-dot"></span> Dừng ghi âm</button>
+          <audio id="recAudioEl" controls class="hidden" style="height:30px;max-width:240px;"></audio>
+          <span style="font-size:12px;color:var(--muted);">Lưu ngay trên máy, 0 phí API.</span>
+        </div>
+
+        <div class="dialogue-bubbles">
+          ${(u.dialogue || []).map((t, i) => {
+            const spIdx = speakers.indexOf(t.speaker);
+            const cls = spIdx === 1 ? 'alt' : spIdx >= 2 ? 'third' : '';
+            return `
+              <div class="bubble ${cls}" data-turn="${i}" data-speaker="${esc(t.speaker)}">
+                <div class="bubble-head">
+                  <span class="bubble-speaker">${esc(t.speaker)}</span>
+                  <button type="button" class="tts-btn" data-speak="${esc(t.text)}">🔊</button>
+                </div>
+                <div class="bubble-text">${inlineMd(t.text)}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        ${dEn ? `
+          <div style="margin-top:14px;">
+            <button type="button" class="btn btn-sm btn-green" id="toggleDiagTransBtn">Xem bản dịch tiếng Việt</button>
+            <div id="diagTransBox" class="translation-drawer hidden">${inlineMd(dEn)}</div>
+          </div>
+        ` : ''}
+      </section>
+
+      <section class="card card-green">
+        <div class="dialogue-toolbar">
+          <h2 style="margin:0;">5.2 Reading: ${esc(u.readingTitle || 'Passage')}</h2>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <button type="button" class="btn btn-sm btn-primary" id="playReadingBtn">🔊 Nghe cả bài (tô sáng câu)</button>
+            <span class="shadow-checks">Read:
+              ${[0, 1, 2].map(i => `<label><input type="checkbox" data-shadow="${rShadowKey}" data-si="${i}" ${rChecks[i] ? 'checked' : ''}>×${i + 1}</label>`).join('')}
+            </span>
+          </div>
+        </div>
+        ${u.readingNote ? `<blockquote style="margin:0 0 12px;padding:10px 14px;background:var(--blue-soft);border-left:3px solid var(--blue);border-radius:6px;font-size:13.5px;">${inlineMd(u.readingNote)}</blockquote>` : ''}
+        <p style="font-size:12.5px;color:var(--muted);margin:0 0 8px;">Mẹo: Bấm vào <strong>bất kỳ câu nào</strong> bên dưới để nghe riêng câu đó!</p>
+        <div class="reading-text" id="readingTextBox">
+          ${(u.readingParagraphs || []).map(p => `<p>${splitSentencesForReading(p).map(s => `<span class="reading-sent" data-sent="${esc(s)}">${inlineMd(s)}</span>`).join(' ')}</p>`).join('')}
+        </div>
+
+        ${rEn ? `
+          <div style="margin-top:10px;">
+            <button type="button" class="btn btn-sm btn-green" id="toggleReadTransBtn">Xem bản dịch tiếng Việt</button>
+            <div id="readTransBox" class="translation-drawer hidden">${inlineMd(rEn)}</div>
+          </div>
+        ` : ''}
+      </section>
+    `;
+
+    const roleSel = document.getElementById('rolePlaySel');
+    roleSel.addEventListener('change', () => {
+      const picked = roleSel.value;
+      panel.querySelectorAll('.bubble').forEach(b => {
+        b.classList.toggle('role-turn-me', picked !== 'all' && b.dataset.speaker === picked);
+      });
+    });
+
+    document.getElementById('playFullDialogueBtn').addEventListener('click', () => playDialogueSequence(u.dialogue, roleSel.value));
+    document.getElementById('stopDialogueBtn').addEventListener('click', stopSpeaking);
+
+    const recStartBtn = document.getElementById('recStartBtn');
+    const recStopBtn = document.getElementById('recStopBtn');
+    const recAudioEl = document.getElementById('recAudioEl');
+    if (activeRecUrl) { recAudioEl.src = activeRecUrl; recAudioEl.classList.remove('hidden'); }
+    recStartBtn.addEventListener('click', async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Trình duyệt không hỗ trợ ghi âm (hãy dùng Chrome/Edge).');
+        return;
+      }
+      try {
+        stopSpeaking();
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        activeRecStream = stream;
+        const chunks = [];
+        const mr = new MediaRecorder(stream);
+        activeRec = mr;
+        mr.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+        mr.onstop = () => {
+          const blob = new Blob(chunks, { type: 'audio/webm' });
+          if (activeRecUrl) try { URL.revokeObjectURL(activeRecUrl); } catch (_) {}
+          activeRecUrl = URL.createObjectURL(blob);
+          recAudioEl.src = activeRecUrl;
+          recAudioEl.classList.remove('hidden');
+          recStartBtn.classList.remove('hidden');
+          recStopBtn.classList.add('hidden');
+          stream.getTracks().forEach(tr => tr.stop());
+          activeRecStream = null;
+          showToast('Đã lưu bản ghi âm — bấm ▶ để nghe lại!');
+        };
+        mr.start();
+        recStartBtn.classList.add('hidden');
+        recStopBtn.classList.remove('hidden');
+      } catch (_) {
+        showToast('Không mở được micro — kiểm tra quyền micro trên trình duyệt.');
+      }
+    });
+    recStopBtn.addEventListener('click', stopRecording);
+
+    const sentSpans = Array.from(panel.querySelectorAll('.reading-sent'));
+    sentSpans.forEach(sp => {
+      sp.addEventListener('click', () => {
+        sentSpans.forEach(x => x.classList.remove('speaking'));
+        sp.classList.add('speaking');
+        speakFi(sp.dataset.sent || sp.textContent, null, () => sp.classList.remove('speaking'));
+      });
+    });
+    document.getElementById('playReadingBtn').addEventListener('click', (e) => {
+      playReadingHighlighted(sentSpans, e.currentTarget);
+    });
+    panel.querySelectorAll('[data-speak]').forEach(btn => {
+      btn.addEventListener('click', () => speakFi(btn.dataset.speak, btn));
+    });
+
+    panel.querySelectorAll('[data-shadow]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const key = cb.dataset.shadow;
+        const si = parseInt(cb.dataset.si, 10);
+        if (!state.shadowChecks[key]) state.shadowChecks[key] = [false, false, false];
+        state.shadowChecks[key][si] = cb.checked;
+        saveState();
+      });
+    });
+
+    const dtb = document.getElementById('toggleDiagTransBtn');
+    const dtBox = document.getElementById('diagTransBox');
+    if (dtb && dtBox) {
+      dtb.addEventListener('click', () => {
+        const h = dtBox.classList.toggle('hidden');
+        dtb.textContent = h ? 'Xem bản dịch tiếng Việt' : 'Ẩn bản dịch tiếng Việt';
+      });
+    }
+    const rtb = document.getElementById('toggleReadTransBtn');
+    const rtBox = document.getElementById('readTransBox');
+    if (rtb && rtBox) {
+      rtb.addEventListener('click', () => {
+        const h = rtBox.classList.toggle('hidden');
+        rtb.textContent = h ? 'Xem bản dịch tiếng Việt' : 'Ẩn bản dịch tiếng Việt';
+      });
+    }
+  }
+
+  /* ================= TAB 5: Exercises & Answer Key ================= */
+  function renderExercisesTab(panel, u) {
+    const ansList = (u.answers && u.answers.practiceAnswers) || [];
+    const fallbackAns = (u.answers && u.answers.practiceAnswerMd) || '';
+
+    const exCards = (u.exercises || []).map((ex, idx) => {
+      const letterMatch = ex.title.match(/^([A-F])\./);
+      const letter = letterMatch ? letterMatch[1] : '';
+      let matchedAns = null;
+      if (letter) {
+        matchedAns = ansList.find(a => a.title.trim().startsWith(`${letter}.`));
+      }
+      const ansMd = matchedAns ? matchedAns.bodyMd : '';
+      return `
+        <section class="card">
+          <div class="exercise-card-head">
+            <h3>${esc(ex.title)}</h3>
+            ${ansMd ? `<button type="button" class="btn btn-sm btn-green" data-toggle-ans="${idx}">Show Answer Key</button>` : ''}
+          </div>
+          <div class="md-body">${mdToHtml(ex.bodyMd, { interactiveBlanks: true, draftPrefix: `${u.id}:ex${idx}` })}</div>
+          ${ansMd ? `<div class="answer-drawer hidden md-body" id="ansBox_${idx}">${mdToHtml(ansMd)}</div>` : ''}
+        </section>
+      `;
+    }).join('');
+
+    const selfCheckHtml = (u.selfCheck || []).map((s, idx) => {
+      const k = `${u.id}:self:${idx}`;
+      return `<li><label><input type="checkbox" data-obj="${k}" ${state.checkedObjectives[k] ? 'checked' : ''}><span>${inlineMd(s)}</span></label></li>`;
+    }).join('');
+
+    panel.innerHTML = `
+      <div class="char-bar">
+        <span><strong>Mẹo làm bài:</strong> Tự điền trước rồi bấm <em>Show Answer</em> để tự kiểm tra (6 phần &times; 10 câu = 60 điểm).</span>
+        <span style="margin-left:auto;color:var(--muted);font-size:12px;">Câu trả lời đang gõ tự động lưu trên trình duyệt.</span>
+      </div>
+
+      ${exCards}
+
+      ${(!ansList.length && fallbackAns) ? `
+        <section class="card card-green">
+          <div class="exercise-card-head">
+            <h3>Complete Unit Answer Key</h3>
+            <button type="button" class="btn btn-sm btn-green" id="toggleFullAnsBtn">Show Answer Key</button>
+          </div>
+          <div class="answer-drawer hidden md-body" id="fullAnsBox">${mdToHtml(fallbackAns)}</div>
+        </section>
+      ` : ''}
+
+      <section class="card card-blue">
+        <h2>7. Tự đánh giá (Self-Assessment) &amp; Lịch ôn tập</h2>
+        <ul class="checklist" style="margin-bottom:14px;">${selfCheckHtml}</ul>
+        ${u.scoreLine ? `<p style="font-size:13.5px;color:var(--muted);margin:0 0 12px;">${inlineMd(u.scoreLine)}</p>` : ''}
+        <button type="button" class="btn ${state.completedUnits[u.id] ? 'btn-green' : 'btn-primary'}" id="bottomCompleteBtn">
+          ${state.completedUnits[u.id] ? '✓ Unit Completed' : '✓ Mark Unit Complete'}
+        </button>
+      </section>
+    `;
+
+    // Track focus for ä ö å insertion
+    panel.querySelectorAll('.blank-input').forEach(inp => {
+      inp.addEventListener('focus', () => { lastFocusedInput = inp; });
+      inp.addEventListener('input', () => {
+        state.exerciseDrafts[inp.dataset.draft] = inp.value;
+        saveState();
+      });
+    });
+
+    panel.querySelectorAll('[data-char]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ch = btn.dataset.char;
+        if (lastFocusedInput && document.body.contains(lastFocusedInput)) {
+          const s = lastFocusedInput.selectionStart || 0;
+          const e = lastFocusedInput.selectionEnd || 0;
+          const v = lastFocusedInput.value;
+          lastFocusedInput.value = v.slice(0, s) + ch + v.slice(e);
+          lastFocusedInput.focus();
+          lastFocusedInput.setSelectionRange(s + 1, s + 1);
+          state.exerciseDrafts[lastFocusedInput.dataset.draft] = lastFocusedInput.value;
+          saveState();
+        } else {
+          if (navigator.clipboard) navigator.clipboard.writeText(ch).catch(() => {});
+          showToast(`Click an answer box first, or paste "${ch}".`);
+        }
+      });
+    });
+
+    panel.querySelectorAll('[data-toggle-ans]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const box = document.getElementById(`ansBox_${btn.dataset.toggleAns}`);
+        if (!box) return;
+        const hidden = box.classList.toggle('hidden');
+        btn.textContent = hidden ? 'Show Answer Key' : 'Hide Answer Key';
+      });
+    });
+
+    const fBtn = document.getElementById('toggleFullAnsBtn');
+    const fBox = document.getElementById('fullAnsBox');
+    if (fBtn && fBox) {
+      fBtn.addEventListener('click', () => {
+        const h = fBox.classList.toggle('hidden');
+        fBtn.textContent = h ? 'Show Answer Key' : 'Hide Answer Key';
+      });
+    }
+
+    panel.querySelectorAll('[data-obj]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        state.checkedObjectives[cb.dataset.obj] = cb.checked;
+        saveState();
+      });
+    });
+
+    document.getElementById('bottomCompleteBtn').addEventListener('click', () => {
+      state.completedUnits[u.id] = !state.completedUnits[u.id];
+      saveState();
+      renderUnitList();
+      renderUnitWorkspace();
+      if (state.completedUnits[u.id]) { recordStudyActivity(); playTone('done'); }
+      showToast(state.completedUnits[u.id] ? `Unit ${u.id} completed! Great job!` : `Unit ${u.id} unmarked.`);
+    });
+  }
+
+  /* ================= Boot ================= */
+  function boot() {
+    if (!CATALOG) {
+      document.getElementById('mainContent').innerHTML =
+        `<div class="card card-orange"><h2>Missing data/catalog.js</h2><p>Run <code>Build-WebData.ps1</code> to generate the course data files.</p></div>`;
+      return;
+    }
+
+    const engineSel = document.getElementById('ttsEngine');
+    if (engineSel) {
+      engineSel.value = state.ttsEngine || 'online-us';
+      engineSel.addEventListener('change', () => {
+        state.ttsEngine = engineSel.value;
+        saveState();
+        const label = engineSel.options[engineSel.selectedIndex].text;
+        showToast(`Audio engine: ${label}`);
+      });
+    }
+
+    const sfxBtn = document.getElementById('sfxToggle');
+    if (sfxBtn) {
+      sfxBtn.textContent = state.sfxEnabled === false ? '🔕' : '🔔';
+      sfxBtn.addEventListener('click', () => {
+        state.sfxEnabled = !(state.sfxEnabled !== false);
+        sfxBtn.textContent = state.sfxEnabled ? '🔔' : '🔕';
+        saveState();
+        if (state.sfxEnabled) playTone('ok');
+        showToast(state.sfxEnabled ? 'Đã bật âm thanh phản hồi nhẹ.' : 'Đã tắt âm thanh phản hồi.');
+      });
+    }
+
+    const rateSel = document.getElementById('ttsRate');
+    if (rateSel) {
+      rateSel.value = String(state.ttsRate || 1);
+      rateSel.addEventListener('change', () => {
+        state.ttsRate = parseFloat(rateSel.value) || 1;
+        saveState();
+        showToast(`Speech speed: ${rateSel.value}×`);
+      });
+    }
+
+    document.getElementById('brandBtn').addEventListener('click', renderDashboard);
+    document.getElementById('dismissVoiceBanner').addEventListener('click', () => {
+      state.dismissedVoiceBanner = true;
+      saveState();
+      document.getElementById('voiceBanner').classList.add('hidden');
+    });
+
+    document.getElementById('sidebarToggle').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.toggle('open');
+      document.getElementById('sidebarBackdrop').classList.toggle('hidden');
+    });
+    document.getElementById('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
+
+    updateOverallPill();
+    setupSearch();
+    renderStageTabs();
+    renderUnitList();
+    renderDashboard();
+  }
+
+  boot();
+})();
