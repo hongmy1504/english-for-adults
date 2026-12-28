@@ -1,24 +1,34 @@
-# Hướng dẫn dùng Web App — English for Adults (140 Units · A1 → C2)
+# Hướng dẫn Vận hành & Bán hàng — English for Adults Web App (A1 → C2)
 
-Web App tĩnh **100% không cần cài đặt, không tốn phí hosting, không cần tài khoản**.
+Web App tĩnh tích hợp sẵn **5 tính năng kiếm tiền & giữ chân học viên** — **0 phí server, chạy mượt trên Cloudflare Pages & GitHub Pages!**
 
-## 1. Mở học ngay trên máy (Offline / Online)
-1. Vào thư mục `05_Interactive_Web_App`.
-2. Nhấp đúp vào **`index.html`** — mở bằng **Microsoft Edge** hoặc **Google Chrome** là mượt nhất.
-3. Mọi tiến độ học (bài đã xong, từ đã thuộc, câu trả lời đang gõ) tự động lưu trong trình duyệt.
+## 1. Cấu hình nhận tiền VietQR & Giá bán (`config.js`)
+Mở file **`config.js`** và thay 4 dòng thông tin thật của bạn:
+```js
+PRICE_VND: 299000,               // Giá bán trọn đời
+BANK_ID: 'VCB',                  // Mã ngân hàng (VCB, TCB, MB, ACB, BIDV, VPB...)
+ACCOUNT_NO: '0123456789',        // Số tài khoản nhận tiền
+ACCOUNT_NAME: 'NGUYEN VAN A',    // Tên chủ tài khoản (không dấu)
+CONTACT_ZALO: 'https://zalo.me/090xxxxxxx',
+PDF_BUNDLE_URL: 'https://drive.google.com/...', // Link 12 cuốn PDF (chỉ hiện sau khi mở PRO)
+```
+*(Nếu muốn mở miễn phí toàn bộ 140 bài bất cứ lúc nào, chỉ cần đổi `FREEMIUM_ENABLED: false`.)*
 
-## 2. Tính năng chính
-- **140 Units (A1 → C2)** · **9.401 từ vựng** · **840 mẫu câu Standard ↔ Natural Spoken**.
-- **Âm thanh tiếng Anh US / UK** miễn phí (chỉnh tốc độ `0.75× / 1.0× / 1.15×`), tự động fallback sang giọng hệ thống khi mất mạng.
-- **Luyện tập đa dạng mỗi bài:** Flashcards (`EN → VI` / `VI → EN`), Quiz nghe/nhìn chọn nghĩa, Xếp câu, Điền từ (Cloze), Đọc đuổi Hội thoại & Bài đọc, Đáp án ẩn (bấm mới hiện).
-- **Tìm kiếm tức thì** theo tên bài, ngữ pháp hoặc bất kỳ từ nào trong 9.401 từ.
-
-## 3. Đưa lên mạng miễn phí (nếu muốn học trên điện thoại)
-- **Netlify Drop:** kéo thả cả thư mục `05_Interactive_Web_App` lên https://app.netlify.com/drop là có link dùng ngay.
-- **GitHub Pages:** đẩy nội dung thư mục này lên repo GitHub → bật **Settings → Pages**.
-
-## 4. Cập nhật dữ liệu khi bạn sửa Markdown
-Chạy lệnh PowerShell sau để biên dịch lại toàn bộ dữ liệu `data/*.js` trong vài giây:
+## 2. Tạo mã kích hoạt bán cho khách
+Mở PowerShell và chạy:
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "04_Source_Markdown_and_Tools\scripts\Build-WebData.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "..\04_Source_Markdown_and_Tools\scripts\Generate-LicenseCode.ps1" -Count 5 -Customer "Ten khach - SDT"
+```
+Mã sẽ có dạng **`EFA-XXXX-XXXX-XXXX`**, đồng bộ thuật toán kiểm tra với `pro-features.js` và `/api/verify`, đồng thời tự lưu lịch sử bán vào `04_Source_Markdown_and_Tools\issued_codes.csv`.
+
+## 3. Đưa lên Cloudflare Pages (60 giây — miễn phí, cực nhanh tại VN)
+1. Đăng nhập https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
+2. Chọn repo **`hongmy1504/english-for-adults`**.
+3. Để trống **Build command**, **Build output directory** = `/` (hoặc để trống).
+4. Bấm **Save and Deploy** → nhận ngay domain `*.pages.dev` siêu tốc, CDN toàn cầu, không giới hạn băng thông!
+5. *(Tùy chọn nâng cao chống share mã):* Vào **Settings → Functions → KV namespace bindings**, tạo KV tên `LICENSES_KV` và đổi `VERIFY_ENDPOINT: '/api/verify'` trong `config.js`.
+
+## 4. Cập nhật dữ liệu khi sửa giáo trình Markdown
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "..\04_Source_Markdown_and_Tools\scripts\Build-WebData.ps1"
 ```

@@ -897,6 +897,20 @@
     });
   }
 
+  function syncProBtn() {
+    const b = document.getElementById('proStatusBtn');
+    if (!b || !window.EFA_PRO) return;
+    if (window.EFA_PRO.isProUnlocked()) {
+      b.textContent = '👑 PRO';
+      b.classList.remove('btn-orange');
+      b.classList.add('btn-green');
+    } else {
+      b.textContent = '👑 Nâng cấp PRO';
+      b.classList.remove('btn-green');
+      b.classList.add('btn-orange');
+    }
+  }
+
   function renderUnitList() {
     const meta = document.getElementById('sidebarMeta');
     const list = document.getElementById('unitList');
@@ -907,18 +921,22 @@
       meta.innerHTML = `<span><strong>${esc(st.title)}</strong></span><span>${doneInStage}/${units.length}</span>`;
     }
     if (!list) return;
+    const scores = window.EFA_PRO ? window.EFA_PRO.getUnitScores() : {};
     list.innerHTML = units.map(u => {
       const done = !!state.completedUnits[u.id];
       const active = currentUnit && currentUnit.id === u.id;
-      const mastered = getMasteredCountForUnit(u.id, u.coreCount + u.glosCount);
+      const totalU = u.coreCount + u.glosCount;
+      const mastered = getMasteredCountForUnit(u.id, totalU);
+      const free = !window.EFA_PRO || window.EFA_PRO.isUnitFree(u.id);
+      const sc = scores[u.id];
       return `
-        <button type="button" class="unit-nav-item ${active ? 'active' : ''} ${done ? 'done' : ''}" data-unit="${u.id}">
-          <span class="unit-num-badge">${done ? '✓' : u.id}</span>
+        <button type="button" class="unit-nav-item ${active ? 'active' : ''} ${done ? 'done' : ''} ${free ? '' : 'locked'}" data-unit="${u.id}">
+          <span class="unit-num-badge">${done ? '✓' : (free ? u.id : '🔒')}</span>
           <span class="unit-nav-text">
             <span class="unit-nav-fi">${esc(u.fiTitle)}</span>
             <span class="unit-nav-en">${esc(u.enTitle)}</span>
           </span>
-          ${mastered > 0 ? `<span class="unit-nav-dot">${mastered}/90</span>` : ''}
+          ${sc ? `<span class="unit-nav-dot">${sc.got}/${sc.total}đ</span>` : (mastered > 0 ? `<span class="unit-nav-dot">${mastered}/${totalU}</span>` : '')}
         </button>
       `;
     }).join('');
@@ -1022,11 +1040,23 @@
         <p>Trọn bộ <strong>${CATALOG.totalUnits} bài học</strong> và <strong>${CATALOG.totalWords.toLocaleString()} từ vựng trong ngữ cảnh</strong> (tối thiểu 60 từ/bài, mở rộng đến 100 từ/bài) — kèm phát âm tiếng Anh US/UK, flashcards, quiz, ghép câu, điền từ, hội thoại đóng vai, bài đọc 15+ câu và đáp án tiếng Việt ẩn-tới-khi-bấm.</p>
         <div class="hero-actions">
           <button class="btn btn-primary" id="resumeBtn">▶ ${doneCount > 0 ? 'Tiếp tục' : 'Bắt đầu'} Unit ${lastU.id}: ${esc(lastU.fiTitle)}</button>
-          <button class="btn btn-green" id="openPlacementBtn">🎯 Kiểm tra trình độ (A1–C2)</button>
-          <button class="btn btn-orange" id="openPitfallBtn">🩺 Sửa lỗi người Việt hay mắc</button>
-          <button class="btn" id="jumpUnit1">Unit 1: Phát âm</button>
+          <button class="btn btn-green" id="openPlacementBtn">🎯 Test trình độ miễn phí</button>
+          <button class="btn" id="openCheatsheetBtn">⚡ Tủ cứu nguy 3 giây</button>
+          <button class="btn btn-orange" id="openPitfallBtn">🩺 Sửa lỗi người Việt</button>
+          <button class="btn" id="openCertBtn">🏆 Chứng nhận</button>
           ${state.streak > 0 ? `<span class="streak-pill">🔥 ${state.streak} ngày liên tiếp</span>` : ''}
         </div>
+        ${(window.EFA_PRO && !window.EFA_PRO.isProUnlocked() && window.EFA_CONFIG) ? `
+          <div class="sale-strip">
+            <span>🎁 <strong>Miễn phí 8 bài học thử (A1→C2)</strong> + Test đầu vào + Sửa 695 lỗi Vietlish. Mở khóa <strong>trọn bộ 140 bài + 12 cuốn PDF (1.618 trang)</strong> chỉ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 299000).toLocaleString('vi-VN')}đ</strong> trọn đời!</span>
+            <button type="button" class="btn btn-sm btn-orange" id="heroUpgradeBtn">👑 Mở khóa PRO ngay</button>
+          </div>
+        ` : (window.EFA_CONFIG && window.EFA_CONFIG.PDF_BUNDLE_URL ? `
+          <div class="sale-strip">
+            <span>👑 <strong>Tài khoản PRO đang hoạt động!</strong> Toàn bộ 140 bài &amp; 12 cuốn PDF đã sẵn sàng.</span>
+            <a href="${esc(window.EFA_CONFIG.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-sm btn-green">📥 Tải bộ 12 Sách PDF</a>
+          </div>
+        ` : '')}
       </section>
 
       <section class="stats-grid">
@@ -1089,7 +1119,27 @@
     document.getElementById('resumeBtn').addEventListener('click', () => openUnit(lastU.id));
     document.getElementById('openPlacementBtn').addEventListener('click', () => renderPlacementTestView());
     document.getElementById('openPitfallBtn').addEventListener('click', () => renderPitfallClinicView('all'));
-    document.getElementById('jumpUnit1').addEventListener('click', () => openUnit(1));
+    document.getElementById('openCheatsheetBtn').addEventListener('click', () => {
+      if (!window.EFA_PRO) return;
+      stopSpeaking(); stopRecording();
+      window.EFA_PRO.renderCheatsheetView(document.getElementById('mainContent'), {
+        onBack: renderDashboard,
+        onSpeak: (t, b) => speakFi(t, b),
+        onProChange: () => { syncProBtn(); renderUnitList(); }
+      });
+    });
+    document.getElementById('openCertBtn').addEventListener('click', () => {
+      if (!window.EFA_PRO) return;
+      stopSpeaking(); stopRecording();
+      window.EFA_PRO.renderCertificateView(document.getElementById('mainContent'), {
+        onBack: renderDashboard,
+        getCompletedUnits: () => state.completedUnits,
+        getMasteredWords: () => getTotalMasteredWords(),
+        onProChange: () => { syncProBtn(); renderUnitList(); renderDashboard(); }
+      });
+    });
+    const hub = document.getElementById('heroUpgradeBtn');
+    if (hub) hub.addEventListener('click', () => window.EFA_PRO.openUpgradeModal(null, () => { syncProBtn(); renderUnitList(); renderDashboard(); }));
     main.querySelectorAll('[data-open-stage]').forEach(btn => {
       btn.addEventListener('click', () => {
         const sNum = parseInt(btn.dataset.openStage, 10);
@@ -1207,10 +1257,23 @@
               return `<div class="cefr-bar-row"><strong>Stage ${s} (${cefrs[s]})</strong><div class="cefr-bar-track"><div class="cefr-bar-fill" style="width:${p}%;background:${colors[s]};"></div></div><span>${c}/${t}</span></div>`;
             }).join('')}
           </div>
-          <button type="button" class="btn btn-primary" id="ptStartRecBtn">▶ Bắt đầu học tại Unit ${rec.u}</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-primary" id="ptStartRecBtn">▶ Bắt đầu học tại Unit ${rec.u}</button>
+            <input type="text" id="ptNameInp" class="vocab-search" style="max-width:210px;padding:7px 10px;" placeholder="Tên bạn (in lên thẻ)..." value="${esc(localStorage.getItem('efa_learner_name') || '')}">
+            <button type="button" class="btn btn-green" id="ptDlCardBtn">📸 Tải thẻ kết quả (PNG)</button>
+            ${(window.EFA_PRO && !window.EFA_PRO.isProUnlocked()) ? `<button type="button" class="btn btn-orange" id="ptProBtn">👑 Mở khóa 140 bài</button>` : ''}
+          </div>
         </section>
       `;
       document.getElementById('ptStartRecBtn').addEventListener('click', () => openUnit(rec.u));
+      const ptDl = document.getElementById('ptDlCardBtn');
+      if (ptDl && window.EFA_PRO) ptDl.addEventListener('click', () => {
+        const nm = document.getElementById('ptNameInp').value.trim();
+        try { localStorage.setItem('efa_learner_name', nm); } catch (_) {}
+        window.EFA_PRO.downloadPlacementCardPng(nm, totalCorrect, picked.length, rec.lbl, stageStats);
+      });
+      const ptPro = document.getElementById('ptProBtn');
+      if (ptPro && window.EFA_PRO) ptPro.addEventListener('click', () => window.EFA_PRO.openUpgradeModal(null, () => { syncProBtn(); renderUnitList(); }));
       document.getElementById('ptSubmitBtn').disabled = true;
       resBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
@@ -1317,6 +1380,15 @@
     stopSpeaking();
     const meta = CATALOG.units.find(u => u.id === unitId);
     if (!meta) return;
+
+    if (window.EFA_PRO && !window.EFA_PRO.isUnitFree(unitId)) {
+      window.EFA_PRO.openUpgradeModal(unitId, () => {
+        syncProBtn();
+        renderUnitList();
+        openUnit(unitId, tab);
+      });
+      return;
+    }
 
     state.lastUnitId = unitId;
     saveState();
@@ -2322,10 +2394,13 @@
       }
       const ansMd = matchedAns ? matchedAns.bodyMd : '';
       return `
-        <section class="card">
+        <section class="card" data-ex-idx="${idx}">
           <div class="exercise-card-head">
-            <h3>${inlineMd(ex.title)}</h3>
-            ${ansMd ? `<button type="button" class="btn btn-sm btn-green" data-toggle-ans="${idx}">Xem đáp án</button>` : ''}
+            <h3>${inlineMd(ex.title)} <span class="grade-sec-pill"></span></h3>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${(matchedAns && matchedAns.itemKeys && matchedAns.itemKeys.length) ? `<button type="button" class="btn btn-sm btn-primary" data-grade-sec="${idx}">✅ Chấm phần này</button>` : ''}
+              ${ansMd ? `<button type="button" class="btn btn-sm btn-green" data-toggle-ans="${idx}">Xem đáp án</button>` : ''}
+            </div>
           </div>
           <div class="md-body">${mdToHtml(ex.bodyMd, { interactiveBlanks: true, draftPrefix: `${u.id}:ex${idx}` })}</div>
           ${ansMd ? `<div class="answer-drawer hidden md-body" id="ansBox_${idx}">${mdToHtml(ansMd)}</div>` : ''}
@@ -2338,7 +2413,15 @@
       return `<li><label><input type="checkbox" data-obj="${k}" ${state.checkedObjectives[k] ? 'checked' : ''}><span>${inlineMd(s)}</span></label></li>`;
     }).join('');
 
+    const savedUnitSc = window.EFA_PRO ? window.EFA_PRO.getUnitScores()[u.id] : null;
     panel.innerHTML = `
+      <div class="grade-summary-bar">
+        <div>
+          <strong>✅ Chấm điểm tự động:</strong> Tự điền câu trả lời rồi bấm chấm để tô xanh/đỏ &amp; hiện đáp án đúng ngay!
+          ${savedUnitSc ? `<span class="badge badge-green" style="margin-left:8px;">Kỷ lục: ${savedUnitSc.got}/${savedUnitSc.total}</span>` : ''}
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" id="gradeAllUnitBtn">✅ Chấm toàn bài</button>
+      </div>
       <div class="char-bar">
         <span><strong>Mẹo làm bài:</strong> Tự điền trước rồi bấm <em>Xem đáp án</em> để tự kiểm tra (6 phần &times; 10 câu = 60 điểm).</span>
         <span style="margin-left:auto;color:var(--muted);font-size:12px;">Câu trả lời đang gõ tự động lưu trên trình duyệt.</span>
@@ -2402,6 +2485,45 @@
         btn.textContent = hidden ? 'Xem đáp án' : 'Ẩn đáp án';
       });
     });
+
+    panel.querySelectorAll('[data-grade-sec]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!window.EFA_PRO) return;
+        const idx = parseInt(btn.dataset.gradeSec, 10);
+        const ex = (u.exercises || [])[idx];
+        const letter = ex && (ex.title.match(/^([A-F])\./) || [])[1];
+        const matched = letter ? ansList.find(a => a.title.trim().startsWith(`${letter}.`)) : null;
+        if (!matched || !matched.itemKeys) return;
+        const secEl = panel.querySelector(`section[data-ex-idx="${idx}"]`);
+        const res = window.EFA_PRO.gradeSectionDom(secEl, matched.itemKeys);
+        playTone(res.got === res.total && res.total > 0 ? 'done' : 'ok');
+        showToast(`Chấm xong: ${res.got}/${res.total} câu đúng!`);
+      });
+    });
+
+    const gAllBtn = document.getElementById('gradeAllUnitBtn');
+    if (gAllBtn && window.EFA_PRO) {
+      gAllBtn.addEventListener('click', () => {
+        let gGot = 0, gTot = 0;
+        (u.exercises || []).forEach((ex, idx) => {
+          const letter = (ex.title.match(/^([A-F])\./) || [])[1];
+          const matched = letter ? ansList.find(a => a.title.trim().startsWith(`${letter}.`)) : null;
+          if (!matched || !matched.itemKeys || !matched.itemKeys.length) return;
+          const secEl = panel.querySelector(`section[data-ex-idx="${idx}"]`);
+          const res = window.EFA_PRO.gradeSectionDom(secEl, matched.itemKeys);
+          gGot += res.got; gTot += res.total;
+        });
+        if (gTot > 0) {
+          window.EFA_PRO.saveUnitScore(u.id, gGot, gTot);
+          recordStudyActivity();
+          playTone('done');
+          renderUnitList();
+          showToast(`Tổng điểm tự chấm: ${gGot}/${gTot} câu đúng!`);
+        } else {
+          showToast('Hãy điền câu trả lời vào các ô trống trước khi chấm!');
+        }
+      });
+    }
 
     const fBtn = document.getElementById('toggleFullAnsBtn');
     const fBox = document.getElementById('fullAnsBox');
@@ -2468,6 +2590,12 @@
         saveState();
         showToast(`Speech speed: ${rateSel.value}×`);
       });
+    }
+
+    const proBtn = document.getElementById('proStatusBtn');
+    if (proBtn && window.EFA_PRO) {
+      syncProBtn();
+      proBtn.addEventListener('click', () => window.EFA_PRO.openUpgradeModal(null, () => { syncProBtn(); renderUnitList(); renderDashboard(); }));
     }
 
     document.getElementById('brandBtn').addEventListener('click', renderDashboard);
