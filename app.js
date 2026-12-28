@@ -10,6 +10,7 @@
   const DEFAULT_STATE = {
     lastUnitId: 1,
     completedUnits: {},
+    favoriteUnits: {},
     masteredWords: {},
     checkedObjectives: {},
     shadowChecks: {},
@@ -24,11 +25,19 @@
 
   let state = loadState();
   let activeStageFilter = 1;
+  let homeFilter = 'all';
   let currentUnit = null;
   let currentTab = 'learn';
   let currentGame = 'flashcards';
   let vocabCatFilter = 'all';
   let vocabQuery = '';
+  let vocabCompactMode = true;
+  let learnDeckMode = true;
+  let learnCardIdx = 0;
+  let readingFocusMode = true;
+  let readingSentIdx = 0;
+  let activeExPart = 0;
+  let exShowAll = false;
   let lastFocusedInput = null;
   let dialoguePlaying = false;
   let dialogueStopFlag = false;
@@ -701,6 +710,69 @@
     return t;
   }
 
+  function getUnitVisual(u) {
+    const bgs = ['#FFF1E6', '#FEF9C3', '#E0F2FE', '#DCFCE7', '#F3E8FF', '#FFE4E6'];
+    const txt = ((u.fiTitle || '') + ' ' + (u.enTitle || '')).toLowerCase();
+    const rules = [
+      [/greet|hello|chào|giới thiệu|intro|alphabet|phát âm|pronunci/, '👋'],
+      [/family|gia đình|home|house|nhà|room|nhà cửa|living/, '🏡'],
+      [/food|eat|drink|coffee|ăn|uống|nhà hàng|restaurant|order|gọi món|ẩm thực/, '☕'],
+      [/travel|hotel|airport|du lịch|khách sạn|sân bay|trip|flight|transport|giao thông|hỏi đường|direction/, '🧳'],
+      [/shop|money|buy|price|mua|tiền|bank|ngân hàng|budget|tài chính|ngân sách|invoice|payment/, '💳'],
+      [/time|clock|daily|routine|thời gian|thói quen|sinh hoạt|schedule|lịch|date|giờ/, '⏰'],
+      [/weather|thời tiết|nature|season|climate|môi trường|environment|green/, '🌤️'],
+      [/email|mail|writing|write|viết|report|báo cáo|memo|thư/, '✉️'],
+      [/phone|call|gọi điện|chat|small talk|tin nhắn|zoom|online/, '💬'],
+      [/interview|phỏng vấn|cv|resume|career|nghề|job|xin việc|star/, '🎯'],
+      [/health|doctor|body|bệnh|sức khỏe|cơ thể|khám|medical|hospital/, '🩺'],
+      [/negotiat|đàm phán|contract|hợp đồng|deal|agree|thỏa thuận|conflict|xung đột/, '🤝'],
+      [/present|thuyết trình|pitch|speak|phát biểu|debate|tranh luận|rhetoric|persuad/, '🎤'],
+      [/meeting|họp|office|work|công sở|công việc|team|project|dự án|agile|remote|stakeholder/, '💻'],
+      [/phrasal|idiom|slang|filler|expression|thành ngữ|cụm từ|vietlish|tự nhiên|discourse|nuance/, '✨'],
+      [/news|media|tin tức|báo chí|social|data|chart|biểu đồ|survey|tech|ai |công nghệ/, '📰'],
+      [/law|legal|pháp lý|luật|policy|chính sách|ethic|đạo đức|complian/, '⚖️'],
+      [/leader|lãnh đạo|strategy|chiến lược|exec|board|decision|quyết định|manage|quản lý/, '🚀'],
+      [/culture|văn hóa|global|quốc tế|society|xã hội|education|giáo dục|art|music|hobby|sở thích/, '🌍'],
+      [/review|test|tổng ôn|kiểm tra|checkpoint|capstone|progress/, '📝'],
+      [/tense|thì|verb|động từ|passive|bị động|modal|conditional|điều kiện|clause|mệnh đề|article|mạo từ|preposition|giới từ|adj|adv|noun|pronoun|tính từ|trạng từ|câu hỏi|question|gerund|inversion|đảo ngữ|subjunctive/, '🧩']
+    ];
+    let emoji = '📘';
+    for (let i = 0; i < rules.length; i++) {
+      if (rules[i][0].test(txt)) { emoji = rules[i][1]; break; }
+    }
+    return { emoji, bg: bgs[(u.id - 1) % bgs.length] };
+  }
+
+  function splitGrammarSections(md) {
+    const raw = String(md || '').replace(/\r\n/g, '\n').trim();
+    if (!raw) return [];
+    const lines = raw.split('\n');
+    const chunks = [];
+    let curTitle = '';
+    let curLines = [];
+
+    function flush() {
+      const body = curLines.join('\n').trim();
+      if (body || curTitle) {
+        chunks.push({ title: curTitle, md: body });
+      }
+      curTitle = '';
+      curLines = [];
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].trim().match(/^###\s+(.+)$/);
+      if (m) {
+        flush();
+        curTitle = m[1].trim();
+      } else {
+        curLines.push(lines[i]);
+      }
+    }
+    flush();
+    return chunks.length ? chunks : [{ title: '', md: raw }];
+  }
+
   function mdToHtml(md, opts) {
     opts = opts || {};
     if (!md) return '';
@@ -1023,97 +1095,132 @@
     });
   }
 
-  /* ================= Dashboard View ================= */
+  /* ================= Dashboard View (Cozy Card Gallery) ================= */
   function renderDashboard() {
     stopSpeaking();
+    stopRecording();
     currentUnit = null;
+    document.body.classList.add('home-mode');
     renderUnitList();
     const main = document.getElementById('mainContent');
     const lastU = CATALOG.units.find(u => u.id === state.lastUnitId) || CATALOG.units[0];
     const doneCount = getCompletedUnitsCount();
     const masteredCount = getTotalMasteredWords();
     const pct = Math.round((doneCount / CATALOG.totalUnits) * 100);
+    const activeStage = CATALOG.stages.find(s => s.num === activeStageFilter) || CATALOG.stages[0];
+    const stageUnits = CATALOG.units.filter(u => u.stage === activeStage.num);
+    const stageDone = stageUnits.filter(u => state.completedUnits[u.id]).length;
+    const isPro = window.EFA_PRO && window.EFA_PRO.isProUnlocked();
+    const scores = window.EFA_PRO ? window.EFA_PRO.getUnitScores() : {};
+
+    const filteredUnits = stageUnits.filter(u => {
+      const free = !window.EFA_PRO || window.EFA_PRO.isUnitFree(u.id);
+      if (homeFilter === 'free') return free;
+      if (homeFilter === 'fav') return !!(state.favoriteUnits && state.favoriteUnits[u.id]);
+      if (homeFilter === 'done') return !!state.completedUnits[u.id];
+      return true;
+    });
+
+    const starLabels = ['', '⭐', '⭐⭐', '⭐⭐⭐', '⭐⭐⭐⭐', '⭐⭐⭐⭐⭐', '👑'];
 
     main.innerHTML = `
-      <section class="hero-card">
-        <h1>Chào mừng đến với English for Adults (A1–C2)</h1>
-        <p>Trọn bộ <strong>${CATALOG.totalUnits} bài học</strong> và <strong>${CATALOG.totalWords.toLocaleString()} từ vựng trong ngữ cảnh</strong> (tối thiểu 60 từ/bài, mở rộng đến 100 từ/bài) — kèm phát âm tiếng Anh US/UK, flashcards, quiz, ghép câu, điền từ, hội thoại đóng vai, bài đọc 15+ câu và đáp án tiếng Việt ẩn-tới-khi-bấm.</p>
-        <div class="hero-actions">
-          <button class="btn btn-primary" id="resumeBtn">▶ ${doneCount > 0 ? 'Tiếp tục' : 'Bắt đầu'} Unit ${lastU.id}: ${esc(lastU.fiTitle)}</button>
-          <button class="btn btn-green" id="openPlacementBtn">🎯 Test trình độ miễn phí</button>
-          <button class="btn" id="openCheatsheetBtn">⚡ Tủ cứu nguy 3 giây</button>
-          <button class="btn btn-orange" id="openPitfallBtn">🩺 Sửa lỗi người Việt</button>
-          <button class="btn" id="openCertBtn">🏆 Chứng nhận</button>
-          ${state.streak > 0 ? `<span class="streak-pill">🔥 ${state.streak} ngày liên tiếp</span>` : ''}
+      <section class="cozy-hero">
+        <div class="cozy-title-row">
+          <h1>📚 English for Adults</h1>
+          <span class="cozy-cefr-pill">A1 → C2</span>
         </div>
-        ${(window.EFA_PRO && !window.EFA_PRO.isProUnlocked() && window.EFA_CONFIG) ? `
-          <div class="sale-strip">
-            <span>🎁 <strong>Miễn phí 8 bài học thử (A1→C2)</strong> + Test đầu vào + Sửa 695 lỗi Vietlish. Mở khóa <strong>trọn bộ 140 bài + 12 cuốn PDF (1.618 trang)</strong> chỉ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ</strong> / ${esc(window.EFA_CONFIG.PLAN_LABEL || '1 năm')}!</span>
-            <button type="button" class="btn btn-sm btn-orange" id="heroUpgradeBtn">👑 Mở khóa PRO ngay</button>
+        <p class="cozy-tagline">Chọn cấp độ, chạm một thẻ bài — học nhẹ nhàng từng bước nhỏ mỗi ngày.</p>
+        <div class="cozy-tools-row">
+          <button class="btn btn-primary" id="resumeBtn">▶ ${doneCount > 0 ? 'Tiếp tục' : 'Bắt đầu'} Unit ${lastU.id}</button>
+          <button class="btn btn-green" id="openPlacementBtn">🎯 Test trình độ</button>
+          <button class="btn" id="openCheatsheetBtn">⚡ Tủ công sở 3s</button>
+          <button class="btn btn-orange" id="openPitfallBtn">🩺 Sửa lỗi Vietlish</button>
+          <button class="btn" id="openCertBtn">🏆 Chứng nhận</button>
+          ${state.streak > 0 ? `<span class="streak-pill">🔥 ${state.streak} ngày</span>` : ''}
+        </div>
+        <div class="cozy-mini-stats">
+          <span class="mini-stat-pill">Đã xong <strong>${doneCount}/${CATALOG.totalUnits}</strong> bài (${pct}%)</span>
+          <span class="mini-stat-pill">Đã thuộc <strong>${masteredCount.toLocaleString()}</strong> / ${CATALOG.totalWords.toLocaleString()} từ</span>
+        </div>
+        ${(window.EFA_PRO && !isPro && window.EFA_CONFIG) ? `
+          <div>
+            <div class="cozy-sale-pill">
+              <span>🎁 <strong>8 bài học thử miễn phí</strong> · Mở khóa trọn bộ 140 bài + 12 PDF chỉ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ</strong> / ${esc(window.EFA_CONFIG.PLAN_LABEL || '1 năm')}</span>
+              <button type="button" class="btn btn-sm btn-orange" id="heroUpgradeBtn">👑 Mở khóa PRO</button>
+            </div>
           </div>
         ` : (window.EFA_CONFIG && window.EFA_CONFIG.PDF_BUNDLE_URL ? `
-          <div class="sale-strip">
-            <span>👑 <strong>Tài khoản PRO đang hoạt động!</strong> Toàn bộ 140 bài &amp; 12 cuốn PDF đã sẵn sàng.</span>
-            <a href="${esc(window.EFA_CONFIG.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-sm btn-green">📥 Tải bộ 12 Sách PDF</a>
+          <div>
+            <div class="cozy-sale-pill">
+              <span>👑 <strong>Tài khoản PRO đang hoạt động!</strong> Trọn bộ 140 bài &amp; 12 cuốn PDF đã mở sẵn.</span>
+              <a href="${esc(window.EFA_CONFIG.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-sm btn-green">📥 Tải 12 Sách PDF</a>
+            </div>
           </div>
         ` : '')}
       </section>
 
-      <section class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-val">${doneCount} / ${CATALOG.totalUnits}</div>
-          <div class="stat-lbl">Bài đã hoàn thành (${pct}%)</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-val green">${masteredCount.toLocaleString()}</div>
-          <div class="stat-lbl">Từ đã thuộc (trên ${CATALOG.totalWords.toLocaleString()})</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-val orange">${CATALOG.totalUnits * 6}</div>
-          <div class="stat-lbl">Mẫu câu Chuẩn ↔ Tự nhiên</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-val">${CATALOG.totalUnits}</div>
-          <div class="stat-lbl">Hội thoại, Bài đọc &amp; Đáp án</div>
-        </div>
-      </section>
+      <nav class="level-pills-row" aria-label="Chọn trình độ">
+        ${CATALOG.stages.map(s => `
+          <button type="button" class="level-pill ${s.num === activeStage.num ? 'active' : ''}" data-pick-stage="${s.num}">
+            <span class="stars">${starLabels[s.num] || '⭐'}</span>
+            <span>${esc(s.cefr)}</span>
+          </button>
+        `).join('')}
+      </nav>
 
-      <h2 style="margin:0 0 12px;color:var(--blue-deep);font-size:18px;">Chọn chặng trình độ (CEFR)</h2>
-      <section class="stages-grid">
-        ${CATALOG.stages.map(s => {
-          const stUnits = CATALOG.units.filter(u => u.stage === s.num);
-          const stDone = stUnits.filter(u => state.completedUnits[u.id]).length;
-          return `
-            <div class="stage-card s${s.num}">
-              <div class="stage-badge-row">
-                <span class="badge">${esc(s.cefr)} &middot; ${esc(s.yki)}</span>
-                <span style="font-size:12px;color:var(--muted);font-weight:600;">Units ${s.firstUnit}–${s.lastUnit}</span>
-              </div>
-              <h3>${esc(s.title)}</h3>
-              <p>${esc(s.desc)}</p>
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
-                <span style="font-size:12.5px;color:var(--green);font-weight:600;">${stDone}/${s.unitCount} đã xong</span>
-                <button class="btn btn-sm btn-primary" data-open-stage="${s.num}" data-first="${s.firstUnit}">Mở Stage ${s.num}</button>
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </section>
+      <div class="level-meta-bar">
+        <div>
+          <div class="level-meta-title">${esc(activeStage.title)} <span class="badge">${esc(activeStage.cefr)}</span></div>
+          <div class="level-meta-sub">Units ${activeStage.firstUnit}–${activeStage.lastUnit} · ${stageDone}/${stageUnits.length} đã hoàn thành · ${esc(activeStage.desc)}</div>
+        </div>
+        <div class="cute-filter-row">
+          ${[
+            ['all', 'Tất cả'],
+            ['free', '🎁 Miễn phí'],
+            ['fav', '❤️ Yêu thích'],
+            ['done', '✓ Đã xong']
+          ].map(([k, lbl]) => `<button type="button" class="cute-filter-btn ${homeFilter === k ? 'active' : ''}" data-hfilter="${k}">${lbl}</button>`).join('')}
+        </div>
+      </div>
 
-      <section class="tip-grid">
-        <div class="tip-card">
-          <h4>🔊 Phát âm US / UK miễn phí</h4>
-          <strong>Online US</strong> được bật sẵn để hoạt động trên mọi trình duyệt (Chrome, Edge, Safari, Firefox). Chọn <strong>Online UK</strong> nếu muốn luyện giọng Anh–Anh. Dùng tốc độ <strong>0.75× Slow</strong> khi luyện nghe A1–A2!
+      ${filteredUnits.length === 0 ? `
+        <div class="card" style="text-align:center;padding:36px 20px;">
+          <div style="font-size:38px;margin-bottom:8px;">🌤️</div>
+          <p style="margin:0;color:var(--muted);">Chưa có bài học nào trong mục lọc này. Bấm <strong>Tất cả</strong> để xem đủ ${stageUnits.length} thẻ bài của chặng ${esc(activeStage.cefr)} nhé!</p>
         </div>
-        <div class="tip-card">
-          <h4>🖼️ Thẻ từ trực quan &amp; Ảnh thật</h4>
-          Mỗi thẻ từ có biểu tượng minh họa chạy tức thì offline (0 chi phí). Bấm <strong>📷 Photo</strong> trên từ cụ thể khi có mạng để tải ảnh minh họa miễn phí từ Wikipedia.
-        </div>
-        <div class="tip-card">
-          <h4>💾 Tự động lưu tiến độ</h4>
-          Số bài hoàn thành, từ đã thuộc, câu trả lời đang gõ đều tự lưu ngay trên trình duyệt này — không cần tài khoản hay đăng nhập.
-        </div>
-      </section>
+      ` : `
+        <section class="cute-unit-grid">
+          ${filteredUnits.map(u => {
+            const done = !!state.completedUnits[u.id];
+            const free = !window.EFA_PRO || window.EFA_PRO.isUnitFree(u.id);
+            const fav = !!(state.favoriteUnits && state.favoriteUnits[u.id]);
+            const vis = getUnitVisual(u);
+            const totalU = u.coreCount + u.glosCount;
+            const sc = scores[u.id];
+            const tagHtml = done
+              ? '<span class="cute-tag done">✓ XONG</span>'
+              : (free && !isPro)
+                ? '<span class="cute-tag free">FREE</span>'
+                : (!free)
+                  ? '<span class="cute-tag pro">🔒 PRO</span>'
+                  : `<span class="cute-tag open">#${u.id}</span>`;
+            return `
+              <div class="cute-unit-card ${done ? 'done' : ''}" data-open-unit="${u.id}" role="button" tabindex="0">
+                <div class="cute-card-top">
+                  ${tagHtml}
+                  <button type="button" class="cute-heart-btn" data-fav="${u.id}" aria-label="Lưu yêu thích" title="Lưu yêu thích">${fav ? '❤️' : '🤍'}</button>
+                </div>
+                <div class="cute-art-bubble" style="background:${vis.bg};">${vis.emoji}</div>
+                <div class="cute-card-title">${esc(u.enTitle)}</div>
+                <div class="cute-card-meta">
+                  <span>Unit ${u.id} · ${totalU} từ</span>
+                  ${sc ? `<span class="cute-card-score">${sc.got}/${sc.total}đ</span>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </section>
+      `}
     `;
 
     document.getElementById('resumeBtn').addEventListener('click', () => openUnit(lastU.id));
@@ -1122,6 +1229,7 @@
     document.getElementById('openCheatsheetBtn').addEventListener('click', () => {
       if (!window.EFA_PRO) return;
       stopSpeaking(); stopRecording();
+      document.body.classList.add('home-mode');
       window.EFA_PRO.renderCheatsheetView(document.getElementById('mainContent'), {
         onBack: renderDashboard,
         onSpeak: (t, b) => speakFi(t, b),
@@ -1131,6 +1239,7 @@
     document.getElementById('openCertBtn').addEventListener('click', () => {
       if (!window.EFA_PRO) return;
       stopSpeaking(); stopRecording();
+      document.body.classList.add('home-mode');
       window.EFA_PRO.renderCertificateView(document.getElementById('mainContent'), {
         onBack: renderDashboard,
         getCompletedUnits: () => state.completedUnits,
@@ -1140,12 +1249,39 @@
     });
     const hub = document.getElementById('heroUpgradeBtn');
     if (hub) hub.addEventListener('click', () => window.EFA_PRO.openUpgradeModal(null, () => { syncProBtn(); renderUnitList(); renderDashboard(); }));
-    main.querySelectorAll('[data-open-stage]').forEach(btn => {
+
+    main.querySelectorAll('[data-pick-stage]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const sNum = parseInt(btn.dataset.openStage, 10);
-        activeStageFilter = sNum;
+        activeStageFilter = parseInt(btn.dataset.pickStage, 10);
+        homeFilter = 'all';
         renderStageTabs();
-        openUnit(parseInt(btn.dataset.first, 10));
+        renderDashboard();
+      });
+    });
+    main.querySelectorAll('[data-hfilter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        homeFilter = btn.dataset.hfilter;
+        renderDashboard();
+      });
+    });
+    main.querySelectorAll('[data-fav]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const uid = btn.dataset.fav;
+        if (!state.favoriteUnits) state.favoriteUnits = {};
+        state.favoriteUnits[uid] = !state.favoriteUnits[uid];
+        saveState();
+        btn.textContent = state.favoriteUnits[uid] ? '❤️' : '🤍';
+        showToast(state.favoriteUnits[uid] ? 'Đã lưu vào Yêu thích ❤️' : 'Đã bỏ khỏi Yêu thích.');
+      });
+    });
+    main.querySelectorAll('[data-open-unit]').forEach(card => {
+      card.addEventListener('click', () => openUnit(parseInt(card.dataset.openUnit, 10)));
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openUnit(parseInt(card.dataset.openUnit, 10));
+        }
       });
     });
   }
@@ -1154,6 +1290,7 @@
   function renderPlacementTestView(mode) {
     stopSpeaking();
     stopRecording();
+    document.body.classList.add('home-mode');
     const main = document.getElementById('mainContent');
     const pt = window.ENGLISH_PLACEMENT;
     if (!pt || !pt.questions || !pt.questions.length) {
@@ -1283,6 +1420,7 @@
   function renderPitfallClinicView(stageFilter) {
     stopSpeaking();
     stopRecording();
+    document.body.classList.add('home-mode');
     const main = document.getElementById('mainContent');
     const allPf = window.ENGLISH_PITFALLS || [];
     if (!allPf.length) {
@@ -1393,6 +1531,11 @@
     state.lastUnitId = unitId;
     saveState();
     activeStageFilter = meta.stage;
+    learnCardIdx = 0;
+    readingSentIdx = 0;
+    activeExPart = 0;
+    exShowAll = false;
+    document.body.classList.remove('home-mode');
     renderStageTabs();
 
     const main = document.getElementById('mainContent');
@@ -1574,7 +1717,7 @@
     else if (currentTab === 'exercises') renderExercisesTab(panel, currentUnit);
   }
 
-  /* ================= TAB 1: Learn & Grammar ================= */
+  /* ================= TAB 1: Learn & Grammar (Bite-Sized Deck) ================= */
   function renderLearnTab(panel, u) {
     const warmupAns = u.answers && u.answers.warmupAnswerMd;
     const objHtml = (u.objectives || []).map((o, idx) => {
@@ -1599,7 +1742,7 @@
         </table></div>`
       : mdToHtml(u.grammarPitfallsMd);
 
-    const patternsHtml = (u.patterns || []).map((p, idx) => `
+    const patternsHtml = (u.patterns || []).map((p) => `
       <div class="pattern-card">
         ${p.tag ? `<div class="pattern-tag">${esc(p.tag)}</div>` : ''}
         <div class="pattern-row">
@@ -1614,36 +1757,135 @@
       </div>
     `).join('');
 
-    panel.innerHTML = `
-      <section class="card card-blue">
-        <h2>1. Mục tiêu &amp; Khởi động ôn bài</h2>
+    const grammarChunks = splitGrammarSections(u.grammarMd);
+    const slides = [];
+    slides.push({
+      shortTitle: 'Mục tiêu & Khởi động',
+      tone: 'tone-blue',
+      html: `
+        <h2>🎯 Mục tiêu bài học</h2>
         <ul class="checklist" style="margin-bottom:16px;">${objHtml}</ul>
         ${warmupHtml ? `
-          <h3>Ôn nhanh 5 phút</h3>
+          <h3>⚡ Khởi động nhanh 5 phút</h3>
           <div class="md-body"><ol>${warmupHtml}</ol></div>
           ${warmupAns ? `
             <button type="button" class="btn btn-sm btn-green" id="toggleWarmupAnsBtn">Xem đáp án Khởi động</button>
             <div id="warmupAnsBox" class="answer-drawer hidden md-body">${mdToHtml(warmupAns)}</div>
           ` : ''}
         ` : ''}
-      </section>
-
-      <section class="card">
-        <h2>2. ${inlineMd(formatGrammarTitle(u.grammarHeading || 'Ngữ pháp trọng tâm'))}</h2>
-        <div class="md-body">${mdToHtml(u.grammarMd)}</div>
-      </section>
-
-      ${pitfallsHtml ? `
-      <section class="card card-orange">
-        <h2>⚠️ Lỗi ngữ pháp thường gặp</h2>
-        <div class="md-body">${pitfallsHtml}</div>
-      </section>` : ''}
-
-      <section class="card card-green">
-        <h2>3. Mẫu câu giao tiếp cốt lõi (Chuẩn ↔ Tự nhiên)</h2>
+      `
+    });
+    grammarChunks.forEach((ch, ci) => {
+      const hTitle = ch.title || formatGrammarTitle(u.grammarHeading || 'Ngữ pháp trọng tâm');
+      slides.push({
+        shortTitle: ch.title ? ch.title.replace(/^\d+\.\d*\s*/, '').slice(0, 32) : `Ngữ pháp ${ci + 1}`,
+        tone: ci % 2 === 0 ? 'tone-purple' : 'tone-blue',
+        html: `
+          <h2>💡 ${inlineMd(hTitle)}</h2>
+          <div class="md-body">${mdToHtml(ch.md)}</div>
+        `
+      });
+    });
+    slides.push({
+      shortTitle: 'Mẫu câu Chuẩn ↔ Tự nhiên',
+      tone: 'tone-green',
+      html: `
+        <h2>💬 Mẫu câu giao tiếp cốt lõi (Chuẩn ↔ Tự nhiên)</h2>
         <div class="pattern-grid">${patternsHtml}</div>
-      </section>
-    `;
+      `
+    });
+    if (pitfallsHtml) {
+      slides.push({
+        shortTitle: 'Lỗi người Việt hay mắc',
+        tone: 'tone-orange',
+        html: `
+          <h2>⚠️ Lỗi ngữ pháp thường gặp</h2>
+          <div class="md-body">${pitfallsHtml}</div>
+        `
+      });
+    }
+
+    if (learnCardIdx >= slides.length) learnCardIdx = 0;
+    if (learnCardIdx < 0) learnCardIdx = 0;
+
+    if (learnDeckMode) {
+      const s = slides[learnCardIdx];
+      const isLast = learnCardIdx === slides.length - 1;
+      panel.innerHTML = `
+        <div class="step-deck-wrap">
+          <div class="step-deck-head">
+            <div class="step-deck-label">
+              <span class="step-deck-badge">Bước ${learnCardIdx + 1} / ${slides.length}</span>
+              <span>${esc(s.shortTitle)}</span>
+            </div>
+            <button type="button" class="btn btn-sm" id="toggleLearnModeBtn">📄 Xem cả trang</button>
+          </div>
+          <section class="step-deck-card ${s.tone}">
+            ${s.html}
+          </section>
+          <div class="step-deck-nav">
+            <button type="button" class="step-nav-circle" id="learnPrevBtn" ${learnCardIdx === 0 ? 'disabled' : ''} aria-label="Bước trước">‹</button>
+            <div class="step-dots">
+              ${slides.map((_, i) => `<button type="button" class="step-dot ${i === learnCardIdx ? 'active' : ''}" data-ldot="${i}" title="Bước ${i + 1}"></button>`).join('')}
+            </div>
+            ${isLast
+              ? `<button type="button" class="btn btn-primary" id="goVocabTabBtn">🗂️ Học Từ vựng →</button>`
+              : `<button type="button" class="btn btn-primary" id="learnNextBtn">Tiếp theo ›</button>`
+            }
+          </div>
+        </div>
+      `;
+    } else {
+      panel.innerHTML = `
+        <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+          <button type="button" class="btn btn-sm btn-primary" id="toggleLearnModeBtn">🃏 Học từng thẻ (nhẹ mắt)</button>
+        </div>
+        <section class="card card-blue">
+          <h2>1. Mục tiêu &amp; Khởi động ôn bài</h2>
+          <ul class="checklist" style="margin-bottom:16px;">${objHtml}</ul>
+          ${warmupHtml ? `
+            <h3>Ôn nhanh 5 phút</h3>
+            <div class="md-body"><ol>${warmupHtml}</ol></div>
+            ${warmupAns ? `
+              <button type="button" class="btn btn-sm btn-green" id="toggleWarmupAnsBtn">Xem đáp án Khởi động</button>
+              <div id="warmupAnsBox" class="answer-drawer hidden md-body">${mdToHtml(warmupAns)}</div>
+            ` : ''}
+          ` : ''}
+        </section>
+
+        <section class="card">
+          <h2>2. ${inlineMd(formatGrammarTitle(u.grammarHeading || 'Ngữ pháp trọng tâm'))}</h2>
+          <div class="md-body">${mdToHtml(u.grammarMd)}</div>
+        </section>
+
+        ${pitfallsHtml ? `
+        <section class="card card-orange">
+          <h2>⚠️ Lỗi ngữ pháp thường gặp</h2>
+          <div class="md-body">${pitfallsHtml}</div>
+        </section>` : ''}
+
+        <section class="card card-green">
+          <h2>3. Mẫu câu giao tiếp cốt lõi (Chuẩn ↔ Tự nhiên)</h2>
+          <div class="pattern-grid">${patternsHtml}</div>
+        </section>
+      `;
+    }
+
+    const modeBtn = document.getElementById('toggleLearnModeBtn');
+    if (modeBtn) modeBtn.addEventListener('click', () => { learnDeckMode = !learnDeckMode; renderLearnTab(panel, u); });
+    const prevBtn = document.getElementById('learnPrevBtn');
+    if (prevBtn) prevBtn.addEventListener('click', () => { learnCardIdx--; renderLearnTab(panel, u); });
+    const nextBtn = document.getElementById('learnNextBtn');
+    if (nextBtn) nextBtn.addEventListener('click', () => { learnCardIdx++; renderLearnTab(panel, u); });
+    panel.querySelectorAll('[data-ldot]').forEach(d => d.addEventListener('click', () => {
+      learnCardIdx = parseInt(d.dataset.ldot, 10);
+      renderLearnTab(panel, u);
+    }));
+    const gvBtn = document.getElementById('goVocabTabBtn');
+    if (gvBtn) gvBtn.addEventListener('click', () => {
+      const vt = document.querySelector('.unit-tab[data-tab="vocab"]');
+      if (vt) vt.click();
+    });
 
     panel.querySelectorAll('[data-obj]').forEach(cb => {
       cb.addEventListener('change', () => {
@@ -1707,6 +1949,7 @@
           ].map(([k, lbl]) => `<button type="button" class="pill-btn ${vocabCatFilter === k ? 'active' : ''}" data-cat="${k}">${lbl}</button>`).join('')}
         </div>
         <input type="search" class="vocab-search" id="vocabSearchInput" placeholder="Lọc từ trong bài này..." value="${esc(vocabQuery)}">
+        <button type="button" class="btn btn-sm" id="toggleVocabCompactBtn">${vocabCompactMode ? '💬 Hiện tất cả ví dụ' : '✨ Thu gọn cho nhẹ mắt'}</button>
       </div>
 
       ${filtered.length === 0
@@ -1731,7 +1974,8 @@
                     </div>
                   </div>
                   ${item.example ? `
-                    <div class="vocab-example-box">
+                    ${vocabCompactMode ? `<button type="button" class="vocab-example-toggle" data-ex-toggle="${item.n}">💬 Xem ví dụ</button>` : ''}
+                    <div class="vocab-example-box ${vocabCompactMode ? 'collapsed' : ''}" id="vex_${item.n}">
                       <div class="vocab-ex-fi">${inlineMd(item.example)}</div>
                       ${item.sentenceEn ? `<div class="vocab-ex-en">${inlineMd(item.sentenceEn)}</div>` : ''}
                     </div>
@@ -1776,6 +2020,17 @@
         if (nf) { nf.focus(); nf.setSelectionRange(nf.value.length, nf.value.length); }
       });
     }
+
+    const vcBtn = document.getElementById('toggleVocabCompactBtn');
+    if (vcBtn) vcBtn.addEventListener('click', () => { vocabCompactMode = !vocabCompactMode; renderVocabTab(panel, u); });
+    panel.querySelectorAll('[data-ex-toggle]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const box = document.getElementById(`vex_${btn.dataset.exToggle}`);
+        if (!box) return;
+        const hidden = box.classList.toggle('collapsed');
+        btn.textContent = hidden ? '💬 Xem ví dụ' : 'Ẩn ví dụ';
+      });
+    });
 
     panel.querySelectorAll('[data-speak]').forEach(btn => {
       btn.addEventListener('click', () => speakFi(btn.dataset.speak, btn));
@@ -2267,20 +2522,48 @@
         <div class="dialogue-toolbar">
           <h2 style="margin:0;">5.2 Bài đọc: ${esc(u.readingTitle || 'Bài đọc')}</h2>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <button type="button" class="btn btn-sm btn-primary" id="playReadingBtn">🔊 Nghe cả bài (tô sáng câu)</button>
+            <button type="button" class="btn btn-sm" id="toggleReadModeBtn">${readingFocusMode ? '📄 Xem cả bài' : '🃏 Đọc từng câu'}</button>
+            ${readingFocusMode ? '' : `<button type="button" class="btn btn-sm btn-primary" id="playReadingBtn">🔊 Nghe cả bài (tô sáng câu)</button>`}
             <span class="shadow-checks">Đọc to:
               ${[0, 1, 2].map(i => `<label><input type="checkbox" data-shadow="${rShadowKey}" data-si="${i}" ${rChecks[i] ? 'checked' : ''}>×${i + 1}</label>`).join('')}
             </span>
           </div>
         </div>
-        ${u.readingNote ? `<blockquote style="margin:0 0 12px;padding:10px 14px;background:var(--blue-soft);border-left:3px solid var(--blue);border-radius:6px;font-size:13.5px;">${inlineMd(u.readingNote)}</blockquote>` : ''}
-        <p style="font-size:12.5px;color:var(--muted);margin:0 0 8px;">Mẹo: Bấm vào <strong>bất kỳ câu nào</strong> bên dưới để nghe riêng câu đó!</p>
-        <div class="reading-text" id="readingTextBox">
-          ${(u.readingParagraphs || []).map(p => `<p>${splitSentencesForReading(p).map(s => `<span class="reading-sent" data-sent="${esc(s)}">${inlineMd(s)}</span>`).join(' ')}</p>`).join('')}
-        </div>
+        ${u.readingNote ? `<blockquote style="margin:0 0 12px;padding:10px 14px;background:var(--blue-soft);border-left:3px solid var(--blue);border-radius:10px;font-size:13.5px;">${inlineMd(u.readingNote)}</blockquote>` : ''}
+        ${(() => {
+          const allSents = (u.readingParagraphs || []).flatMap(p => splitSentencesForReading(p));
+          if (!allSents.length) return '';
+          if (readingSentIdx >= allSents.length) readingSentIdx = 0;
+          if (readingSentIdx < 0) readingSentIdx = 0;
+          if (readingFocusMode) {
+            const curS = allSents[readingSentIdx];
+            return `
+              <div class="reading-focus-card">
+                <div class="reading-focus-head">
+                  <span class="step-deck-badge">Câu ${readingSentIdx + 1} / ${allSents.length}</span>
+                  <button type="button" class="sky-play-btn" id="playFocusSentBtn" data-sent="${esc(curS)}">🔊 Nghe câu này</button>
+                </div>
+                <div class="reading-focus-sent">${inlineMd(curS)}</div>
+                <div class="reading-focus-nav">
+                  <button type="button" class="step-nav-circle" id="rfPrevBtn" ${readingSentIdx === 0 ? 'disabled' : ''} aria-label="Câu trước">‹</button>
+                  <div class="step-dots">
+                    ${allSents.map((_, i) => `<button type="button" class="step-dot ${i === readingSentIdx ? 'active' : ''}" data-rdot="${i}" title="Câu ${i + 1}"></button>`).join('')}
+                  </div>
+                  <button type="button" class="step-nav-circle" id="rfNextBtn" ${readingSentIdx >= allSents.length - 1 ? 'disabled' : ''} aria-label="Câu tiếp">›</button>
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <p style="font-size:12.5px;color:var(--muted);margin:0 0 8px;">Mẹo: Bấm vào <strong>bất kỳ câu nào</strong> bên dưới để nghe riêng câu đó!</p>
+            <div class="reading-text" id="readingTextBox">
+              ${(u.readingParagraphs || []).map(p => `<p>${splitSentencesForReading(p).map(s => `<span class="reading-sent" data-sent="${esc(s)}">${inlineMd(s)}</span>`).join(' ')}</p>`).join('')}
+            </div>
+          `;
+        })()}
 
         ${rEn ? `
-          <div style="margin-top:10px;">
+          <div style="margin-top:12px;">
             <button type="button" class="btn btn-sm btn-green" id="toggleReadTransBtn">Xem bản dịch tiếng Việt</button>
             <div id="readTransBox" class="translation-drawer hidden">${inlineMd(rEn)}</div>
           </div>
@@ -2337,6 +2620,20 @@
     });
     recStopBtn.addEventListener('click', stopRecording);
 
+    const rmBtn = document.getElementById('toggleReadModeBtn');
+    if (rmBtn) rmBtn.addEventListener('click', () => { stopSpeaking(); readingFocusMode = !readingFocusMode; renderDialogueTab(panel, u); });
+    const pfBtn = document.getElementById('playFocusSentBtn');
+    if (pfBtn) pfBtn.addEventListener('click', () => speakFi(pfBtn.dataset.sent || '', pfBtn));
+    const rfPrev = document.getElementById('rfPrevBtn');
+    if (rfPrev) rfPrev.addEventListener('click', () => { stopSpeaking(); readingSentIdx--; renderDialogueTab(panel, u); });
+    const rfNext = document.getElementById('rfNextBtn');
+    if (rfNext) rfNext.addEventListener('click', () => { stopSpeaking(); readingSentIdx++; renderDialogueTab(panel, u); });
+    panel.querySelectorAll('[data-rdot]').forEach(d => d.addEventListener('click', () => {
+      stopSpeaking();
+      readingSentIdx = parseInt(d.dataset.rdot, 10);
+      renderDialogueTab(panel, u);
+    }));
+
     const sentSpans = Array.from(panel.querySelectorAll('.reading-sent'));
     sentSpans.forEach(sp => {
       sp.addEventListener('click', () => {
@@ -2345,7 +2642,8 @@
         speakFi(sp.dataset.sent || sp.textContent, null, () => sp.classList.remove('speaking'));
       });
     });
-    document.getElementById('playReadingBtn').addEventListener('click', (e) => {
+    const prBtn = document.getElementById('playReadingBtn');
+    if (prBtn) prBtn.addEventListener('click', (e) => {
       playReadingHighlighted(sentSpans, e.currentTarget);
     });
     panel.querySelectorAll('[data-speak]').forEach(btn => {
@@ -2385,7 +2683,10 @@
     const ansList = (u.answers && u.answers.practiceAnswers) || [];
     const fallbackAns = (u.answers && u.answers.practiceAnswerMd) || '';
 
-    const exCards = (u.exercises || []).map((ex, idx) => {
+    const exList = u.exercises || [];
+    if (activeExPart >= exList.length) activeExPart = 0;
+
+    const exCards = exList.map((ex, idx) => {
       const letterMatch = ex.title.match(/^([A-F])\./);
       const letter = letterMatch ? letterMatch[1] : '';
       let matchedAns = null;
@@ -2393,8 +2694,12 @@
         matchedAns = ansList.find(a => a.title.trim().startsWith(`${letter}.`));
       }
       const ansMd = matchedAns ? matchedAns.bodyMd : '';
+      const nextEx = exList[idx + 1];
+      const nextLetterMatch = nextEx && nextEx.title.match(/^([A-F])\./);
+      const nextLabel = nextLetterMatch ? `Phần ${nextLetterMatch[1]}` : 'phần tiếp';
+      const hideCard = !exShowAll && idx !== activeExPart;
       return `
-        <section class="card" data-ex-idx="${idx}">
+        <section class="card ${hideCard ? 'hidden' : ''}" data-ex-idx="${idx}">
           <div class="exercise-card-head">
             <h3>${inlineMd(ex.title)} <span class="grade-sec-pill"></span></h3>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -2404,8 +2709,19 @@
           </div>
           <div class="md-body">${mdToHtml(ex.bodyMd, { interactiveBlanks: true, draftPrefix: `${u.id}:ex${idx}` })}</div>
           ${ansMd ? `<div class="answer-drawer hidden md-body" id="ansBox_${idx}">${mdToHtml(ansMd)}</div>` : ''}
+          ${(!exShowAll && idx < exList.length - 1) ? `
+            <div class="ex-next-footer">
+              <button type="button" class="btn btn-primary" data-go-ex="${idx + 1}">→ Sang ${nextLabel}</button>
+            </div>
+          ` : ''}
         </section>
       `;
+    }).join('');
+
+    const partPillsHtml = exList.map((ex, idx) => {
+      const letterMatch = ex.title.match(/^([A-F])\./);
+      const lbl = letterMatch ? `Phần ${letterMatch[1]}` : `Phần ${idx + 1}`;
+      return `<button type="button" class="ex-part-pill ${!exShowAll && idx === activeExPart ? 'active' : ''}" data-pick-ex="${idx}">${lbl}</button>`;
     }).join('');
 
     const selfCheckHtml = (u.selfCheck || []).map((s, idx) => {
@@ -2417,14 +2733,14 @@
     panel.innerHTML = `
       <div class="grade-summary-bar">
         <div>
-          <strong>✅ Chấm điểm tự động:</strong> Tự điền câu trả lời rồi bấm chấm để tô xanh/đỏ &amp; hiện đáp án đúng ngay!
+          <strong>✅ Chấm điểm tự động:</strong> Chọn từng phần 10 câu cho đỡ rối mắt, điền xong bấm chấm ngay!
           ${savedUnitSc ? `<span class="badge badge-green" style="margin-left:8px;">Kỷ lục: ${savedUnitSc.got}/${savedUnitSc.total}</span>` : ''}
         </div>
         <button type="button" class="btn btn-sm btn-primary" id="gradeAllUnitBtn">✅ Chấm toàn bài</button>
       </div>
-      <div class="char-bar">
-        <span><strong>Mẹo làm bài:</strong> Tự điền trước rồi bấm <em>Xem đáp án</em> để tự kiểm tra (6 phần &times; 10 câu = 60 điểm).</span>
-        <span style="margin-left:auto;color:var(--muted);font-size:12px;">Câu trả lời đang gõ tự động lưu trên trình duyệt.</span>
+      <div class="ex-part-pills">
+        ${partPillsHtml}
+        <button type="button" class="btn btn-sm" id="toggleExAllBtn">${exShowAll ? '🃏 Làm từng phần (10 câu)' : '📋 Hiện cả 6 phần'}</button>
       </div>
 
       ${exCards}
@@ -2449,7 +2765,40 @@
       </section>
     `;
 
-    // Track focus for ä ö å insertion
+    function showExPart(idx) {
+      activeExPart = idx;
+      exShowAll = false;
+      panel.querySelectorAll('section[data-ex-idx]').forEach(sec => {
+        sec.classList.toggle('hidden', parseInt(sec.dataset.exIdx, 10) !== idx);
+      });
+      panel.querySelectorAll('[data-pick-ex]').forEach(b => {
+        b.classList.toggle('active', parseInt(b.dataset.pickEx, 10) === idx);
+      });
+      const tg = document.getElementById('toggleExAllBtn');
+      if (tg) tg.textContent = '📋 Hiện cả 6 phần';
+      const targetSec = panel.querySelector(`section[data-ex-idx="${idx}"]`);
+      if (targetSec) targetSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    panel.querySelectorAll('[data-pick-ex]').forEach(btn => {
+      btn.addEventListener('click', () => showExPart(parseInt(btn.dataset.pickEx, 10)));
+    });
+    panel.querySelectorAll('[data-go-ex]').forEach(btn => {
+      btn.addEventListener('click', () => showExPart(parseInt(btn.dataset.goEx, 10)));
+    });
+    const tExAll = document.getElementById('toggleExAllBtn');
+    if (tExAll) tExAll.addEventListener('click', () => {
+      exShowAll = !exShowAll;
+      panel.querySelectorAll('section[data-ex-idx]').forEach(sec => {
+        sec.classList.toggle('hidden', !exShowAll && parseInt(sec.dataset.exIdx, 10) !== activeExPart);
+      });
+      panel.querySelectorAll('[data-pick-ex]').forEach(b => {
+        b.classList.toggle('active', !exShowAll && parseInt(b.dataset.pickEx, 10) === activeExPart);
+      });
+      panel.querySelectorAll('.ex-next-footer').forEach(f => f.classList.toggle('hidden', exShowAll));
+      tExAll.textContent = exShowAll ? '🃏 Làm từng phần (10 câu)' : '📋 Hiện cả 6 phần';
+    });
+
+    // Track focus for special character insertion
     panel.querySelectorAll('.blank-input').forEach(inp => {
       inp.addEventListener('focus', () => { lastFocusedInput = inp; });
       inp.addEventListener('input', () => {
