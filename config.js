@@ -24,10 +24,10 @@ window.EFA_CONFIG = {
   ACCOUNT_NAME: 'TRAN THI HONG MY',
   TRANSFER_PREFIX: 'EFA',
 
-  // Kênh gửi mã kích hoạt sau khi khách chuyển khoản (điền link Zalo thật khi sẵn sàng)
-  CONTACT_ZALO: '',
+  // Kênh gửi mã kích hoạt sau khi khách chuyển khoản
+  CONTACT_ZALO: 'https://zalo.me/0905279584',
   CONTACT_LABEL: 'Nhắn Zalo nhận mã trong 1 phút',
-  CONTACT_NOTE: 'Sau khi chuyển khoản đúng nội dung, chụp biên lai gửi cho admin để nhận mã kích hoạt mở khóa PRO 1 năm (365 ngày) ngay lập tức.',
+  CONTACT_NOTE: 'Sau khi chuyển khoản đúng nội dung, chụp biên lai gửi qua Zalo (0905 279 584) để nhận mã kích hoạt mở khóa PRO 1 năm (365 ngày) ngay lập tức.',
 
   // Link Google Drive / OneDrive chứa trọn bộ 12 cuốn PDF (chỉ hiện sau khi mở khóa PRO!)
   PDF_BUNDLE_URL: '',
