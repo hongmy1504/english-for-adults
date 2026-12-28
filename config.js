@@ -10,29 +10,31 @@ window.EFA_CONFIG = {
   // 8 bài học thử miễn phí tiêu biểu từ A1 đến C2 (phễu hút khách cực mạnh)
   FREE_UNITS: [1, 2, 36, 71, 77, 117, 121, 139],
 
-  // Giá bán trọn đời (Web 140 bài + 12 cuốn PDF 1.618 trang)
-  PRICE_VND: 299000,
+  // Giá bán gói 1 năm (Web 140 bài + 12 cuốn PDF 1.618 trang)
+  PRICE_VND: 300000,
   ORIGINAL_PRICE_VND: 699000,
-  PRODUCT_NAME: 'Combo Trọn Đời: Web 140 Units (A1–C2) + 12 Sách PDF (1.618 trang)',
+  SUBSCRIPTION_DAYS: 365,
+  PLAN_LABEL: '1 năm',
+  PRODUCT_NAME: 'Gói PRO 1 Năm: Web 140 Units (A1–C2) + 12 Sách PDF (1.618 trang)',
 
-  // Thông tin nhận tiền VietQR (HÃY THAY BẰNG TÀI KHOẢN THẬT CỦA BẠN!)
+  // Thông tin nhận tiền VietQR
   // Mã ngân hàng phổ biến: VCB, TCB, MB, ACB, BIDV, VPB, TPB, VIB, ICB (VietinBank)
   BANK_ID: 'VCB',
-  ACCOUNT_NO: '0123456789',
-  ACCOUNT_NAME: 'NGUYEN VAN A',
+  ACCOUNT_NO: '0331000401350',
+  ACCOUNT_NAME: 'TRAN THI HONG MY',
   TRANSFER_PREFIX: 'EFA',
 
-  // Kênh gửi mã kích hoạt sau khi khách chuyển khoản
-  CONTACT_ZALO: 'https://zalo.me/',
+  // Kênh gửi mã kích hoạt sau khi khách chuyển khoản (điền link Zalo thật khi sẵn sàng)
+  CONTACT_ZALO: '',
   CONTACT_LABEL: 'Nhắn Zalo nhận mã trong 1 phút',
-  CONTACT_NOTE: 'Sau khi chuyển khoản đúng nội dung, chụp biên lai gửi qua Zalo/Messenger để nhận mã kích hoạt mở khóa trọn đời ngay lập tức.',
+  CONTACT_NOTE: 'Sau khi chuyển khoản đúng nội dung, chụp biên lai gửi cho admin để nhận mã kích hoạt mở khóa PRO 1 năm (365 ngày) ngay lập tức.',
 
   // Link Google Drive / OneDrive chứa trọn bộ 12 cuốn PDF (chỉ hiện sau khi mở khóa PRO!)
   PDF_BUNDLE_URL: '',
 
   // Mã kiểm tra đồng bộ với scripts/Generate-LicenseCode.ps1
   // (Khi bán chính thức trên Cloudflare Pages + KV, điền VERIFY_ENDPOINT: '/api/verify')
-  LICENSE_SALT: 'EFA2026-A1C2-PRO-KEY',
+  LICENSE_SALT: 'HONGMY-EFA2026-PRO-9482',
   VERIFY_ENDPOINT: '',
 
   // URL công khai hiển thị trên chứng nhận PNG

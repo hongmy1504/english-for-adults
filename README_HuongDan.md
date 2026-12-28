@@ -5,12 +5,15 @@ Web App tĩnh tích hợp sẵn **5 tính năng kiếm tiền & giữ chân họ
 ## 1. Cấu hình nhận tiền VietQR & Giá bán (`config.js`)
 Mở file **`config.js`** và thay 4 dòng thông tin thật của bạn:
 ```js
-PRICE_VND: 299000,               // Giá bán trọn đời
-BANK_ID: 'VCB',                  // Mã ngân hàng (VCB, TCB, MB, ACB, BIDV, VPB...)
-ACCOUNT_NO: '0123456789',        // Số tài khoản nhận tiền
-ACCOUNT_NAME: 'NGUYEN VAN A',    // Tên chủ tài khoản (không dấu)
-CONTACT_ZALO: 'https://zalo.me/090xxxxxxx',
-PDF_BUNDLE_URL: 'https://drive.google.com/...', // Link 12 cuốn PDF (chỉ hiện sau khi mở PRO)
+PRICE_VND: 300000,               // Giá bán gói 1 năm (365 ngày)
+SUBSCRIPTION_DAYS: 365,          // Thời hạn gói PRO
+PLAN_LABEL: '1 năm',
+BANK_ID: 'VCB',                  // Vietcombank
+ACCOUNT_NO: '0331000401350',     // Số tài khoản nhận tiền
+ACCOUNT_NAME: 'TRAN THI HONG MY',// Tên chủ tài khoản (không dấu)
+CONTACT_ZALO: '',                // Điền link Zalo thật, vd: https://zalo.me/090xxxxxxx
+PDF_BUNDLE_URL: '',              // Link 12 cuốn PDF (chỉ hiện sau khi mở PRO)
+LICENSE_SALT: 'HONGMY-EFA2026-PRO-9482', // Đồng bộ với Generate-LicenseCode.ps1 và /api/verify
 ```
 *(Nếu muốn mở miễn phí toàn bộ 140 bài bất cứ lúc nào, chỉ cần đổi `FREEMIUM_ENABLED: false`.)*
 

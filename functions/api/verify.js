@@ -3,7 +3,8 @@
 // If LICENSES_KV is not bound yet, falls back to the same FNV-1a Base32 checksum check.
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const DEFAULT_SALT = 'EFA2026-A1C2-PRO-KEY';
+const DEFAULT_SALT = 'HONGMY-EFA2026-PRO-9482';
+const SUBSCRIPTION_DAYS = 365;
 
 function fnv1a32(str) {
   let h = 0x811c9dc5;
@@ -47,22 +48,32 @@ export async function onRequestPost(context) {
     return Response.json({ ok: false, error: 'Mã kích hoạt không hợp lệ.' }, { status: 200 });
   }
 
-  // Optional KV revocation / single-use tracking when LICENSES_KV is bound
+  const nowMs = Date.now();
+  let expiresAt = new Date(nowMs + SUBSCRIPTION_DAYS * 86400000).toISOString();
+
+  // Optional KV revocation / single-use / 1-year expiry tracking when LICENSES_KV is bound
   if (env && env.LICENSES_KV) {
     const norm = code.replace(/[^A-Z0-9]/g, '');
     const record = await env.LICENSES_KV.get(norm, { type: 'json' });
     if (record && record.revoked) {
       return Response.json({ ok: false, error: 'Mã kích hoạt đã bị thu hồi.' }, { status: 200 });
     }
+    if (record && record.expiresAt && nowMs > Date.parse(record.expiresAt)) {
+      return Response.json({ ok: false, error: 'Mã kích hoạt đã hết hạn sử dụng (1 năm).' }, { status: 200 });
+    }
     if (record && record.maxUses && (record.uses || 0) >= record.maxUses) {
       return Response.json({ ok: false, error: 'Mã đã đạt giới hạn thiết bị sử dụng.' }, { status: 200 });
     }
-    const nextRec = Object.assign({ createdAt: new Date().toISOString() }, record || {}, {
+    if (record && record.expiresAt) {
+      expiresAt = record.expiresAt;
+    }
+    const nextRec = Object.assign({ createdAt: new Date(nowMs).toISOString() }, record || {}, {
+      expiresAt,
       uses: ((record && record.uses) || 0) + 1,
-      lastUsedAt: new Date().toISOString()
+      lastUsedAt: new Date(nowMs).toISOString()
     });
     await env.LICENSES_KV.put(norm, JSON.stringify(nextRec));
   }
 
-  return Response.json({ ok: true, code });
+  return Response.json({ ok: true, code, expiresAt });
 }

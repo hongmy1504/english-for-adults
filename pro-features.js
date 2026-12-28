@@ -52,13 +52,36 @@
   function verifyCodeLocal(raw) {
     const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!clean.startsWith('EFA') || clean.length !== 15) return false;
-    const salt = cfg().LICENSE_SALT || 'EFA2026-A1C2-PRO-KEY';
+    const salt = cfg().LICENSE_SALT || 'HONGMY-EFA2026-PRO-9482';
     return checksum4(clean.slice(0, 11), salt) === clean.slice(11, 15);
+  }
+
+  function getSubDays() {
+    return Number(cfg().SUBSCRIPTION_DAYS) || 365;
+  }
+
+  function getExpiryMs(lic) {
+    if (!lic) return 0;
+    if (lic.expiresAt) {
+      const parsed = Date.parse(lic.expiresAt);
+      if (!isNaN(parsed)) return parsed;
+    }
+    if (lic.unlockedAt) {
+      const base = Date.parse(lic.unlockedAt);
+      if (!isNaN(base)) return base + getSubDays() * 86400000;
+    }
+    return 0;
+  }
+
+  function formatExpiryVi(lic) {
+    const expMs = getExpiryMs(lic);
+    return expMs ? new Date(expMs).toLocaleDateString('vi-VN') : '';
   }
 
   async function verifyAndActivate(raw) {
     const clean = String(raw || '').trim().toUpperCase();
     const endpoint = cfg().VERIFY_ENDPOINT;
+    let serverExpiresAt = '';
     if (endpoint) {
       try {
         const res = await fetch(endpoint, {
@@ -68,14 +91,23 @@
         });
         const data = await res.json();
         if (!data || !data.ok) return { ok: false, error: (data && data.error) || 'Mã kích hoạt không hợp lệ.' };
+        if (data.expiresAt) serverExpiresAt = String(data.expiresAt);
       } catch (_) {
         if (!verifyCodeLocal(clean)) return { ok: false, error: 'Không kết nối được máy chủ xác thực và mã không hợp lệ.' };
       }
     } else {
       if (!verifyCodeLocal(clean)) return { ok: false, error: 'Mã kích hoạt chưa đúng. Vui lòng kiểm tra dạng EFA-XXXX-XXXX-XXXX.' };
     }
-    try { localStorage.setItem(PRO_KEY, JSON.stringify({ code: clean, unlockedAt: new Date().toISOString() })); } catch (_) {}
-    return { ok: true, code: clean };
+    const nowMs = Date.now();
+    const expiresAt = serverExpiresAt || new Date(nowMs + getSubDays() * 86400000).toISOString();
+    try {
+      localStorage.setItem(PRO_KEY, JSON.stringify({
+        code: clean,
+        unlockedAt: new Date(nowMs).toISOString(),
+        expiresAt: expiresAt
+      }));
+    } catch (_) {}
+    return { ok: true, code: clean, expiresAt: expiresAt };
   }
 
   function getSavedLicense() {
@@ -85,7 +117,10 @@
   function isProUnlocked() {
     if (!cfg().FREEMIUM_ENABLED) return true;
     const lic = getSavedLicense();
-    return !!(lic && lic.code && verifyCodeLocal(lic.code));
+    if (!lic || !lic.code || !verifyCodeLocal(lic.code)) return false;
+    const expMs = getExpiryMs(lic);
+    if (expMs && Date.now() > expMs) return false;
+    return true;
   }
 
   function isUnitFree(unitId) {
@@ -102,7 +137,7 @@
     const c = cfg();
     if (!c.BANK_ID || !c.ACCOUNT_NO) return '';
     return 'https://img.vietqr.io/image/' + encodeURIComponent(c.BANK_ID) + '-' + encodeURIComponent(c.ACCOUNT_NO) +
-      '-compact2.png?amount=' + encodeURIComponent(c.PRICE_VND || 299000) +
+      '-compact2.png?amount=' + encodeURIComponent(c.PRICE_VND || 300000) +
       '&addInfo=' + encodeURIComponent(memo) +
       '&accountName=' + encodeURIComponent(c.ACCOUNT_NAME || '');
   }
@@ -116,6 +151,10 @@
     closeModal();
     const c = cfg();
     const unlocked = isProUnlocked();
+    const savedLic = getSavedLicense();
+    const expiryLabel = formatExpiryVi(savedLic);
+    const planLabel = c.PLAN_LABEL || '1 năm';
+    const bankDisplay = c.BANK_ID === 'VCB' ? 'Vietcombank (VCB)' : c.BANK_ID;
     const memo = (c.TRANSFER_PREFIX || 'EFA') + ' ' + Math.floor(1000 + Math.random() * 8999);
     const qrUrl = buildVietQrUrl(memo);
 
@@ -128,32 +167,33 @@
         <div class="pro-badge-top">👑 TÀI KHOẢN PRO ĐÃ KÍCH HOẠT</div>
         <h2>Bạn đã mở khóa trọn bộ 140 Units (A1–C2)!</h2>
         <p style="color:var(--muted);margin:0 0 14px;">Toàn bộ 140 bài học, 9.401 từ vựng, 695 bẫy Vietlish, Tủ cứu nguy 3 giây, chấm điểm tự động và Chứng nhận PNG đều đang mở sẵn cho bạn.</p>
-        ${c.PDF_BUNDLE_URL ? `<a href="${esc(c.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-green" style="width:100%;justify-content:center;margin-bottom:10px;">📥 Tải trọn bộ 12 Sách PDF (1.618 trang)</a>` : `<div class="feedback-box ok" style="margin-bottom:10px;">Mã kích hoạt đang dùng: <strong>${esc((getSavedLicense() || {}).code || 'PRO')}</strong></div>`}
+        ${c.PDF_BUNDLE_URL ? `<a href="${esc(c.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-green" style="width:100%;justify-content:center;margin-bottom:10px;">📥 Tải trọn bộ 12 Sách PDF (1.618 trang)</a>` : ''}
+        <div class="feedback-box ok" style="margin-bottom:10px;">Mã kích hoạt đang dùng: <strong>${esc((savedLic || {}).code || 'PRO')}</strong>${expiryLabel ? `<br>Hạn sử dụng đến: <strong>${esc(expiryLabel)}</strong>` : ''}</div>
         <button type="button" class="btn btn-primary" id="proOkDoneBtn" style="width:100%;justify-content:center;">Tiếp tục học ngay</button>
       </div>
     ` : `
       <div class="pro-modal">
         <button type="button" class="pro-close" id="proCloseBtn" aria-label="Đóng">✕</button>
-        <div class="pro-badge-top">👑 MỞ KHÓA TRỌN ĐỜI · TIẾT KIỆM ${Math.round((1 - (c.PRICE_VND / (c.ORIGINAL_PRICE_VND || c.PRICE_VND))) * 100)}%</div>
-        <h2>${lockedUnitId ? `Unit ${lockedUnitId} nằm trong gói PRO` : 'Nâng cấp Combo English for Adults PRO'}</h2>
+        <div class="pro-badge-top">👑 GÓI PRO ${esc(planLabel.toUpperCase())} · TIẾT KIỆM ${Math.round((1 - (c.PRICE_VND / (c.ORIGINAL_PRICE_VND || c.PRICE_VND))) * 100)}%</div>
+        <h2>${lockedUnitId ? `Unit ${lockedUnitId} nằm trong gói PRO` : `Nâng cấp Gói English for Adults PRO (${esc(planLabel)})`}</h2>
         <ul class="pro-perks">
           <li>✅ Mở toàn bộ <strong>140 Units (A1 → C2)</strong> · <strong>9.401 từ vựng</strong> US/UK</li>
           <li>✅ <strong>Chấm điểm tự động 60 câu/bài</strong> + lưu điểm cao nhất</li>
           <li>✅ <strong>Tủ cứu nguy công sở 3 giây</strong> (đủ 6 chủ đề họp, STAR, đàm phán, email)</li>
           <li>✅ <strong>12 Sách PDF chất lượng in (1.618 trang)</strong> + Chứng nhận PNG có tên bạn</li>
-          <li>✅ Mua 1 lần dùng <strong>trọn đời</strong> — không gia hạn hàng tháng</li>
+          <li>✅ Quyền truy cập <strong>1 năm (365 ngày)</strong> — chỉ khoảng <strong>820đ/ngày</strong>, không tự động gia hạn</li>
         </ul>
         <div class="pro-price-row">
           <span class="pro-price-now">${fmtVnd(c.PRICE_VND)}</span>
           ${c.ORIGINAL_PRICE_VND ? `<span class="pro-price-old">${fmtVnd(c.ORIGINAL_PRICE_VND)}</span>` : ''}
-          <span class="badge badge-green">Trọn đời</span>
+          <span class="badge badge-green">${esc(planLabel)}</span>
         </div>
 
         <div class="pro-pay-grid">
           <div class="pro-qr-box">
             ${qrUrl ? `<img src="${esc(qrUrl)}" alt="VietQR chuyển khoản" class="pro-qr-img">` : ''}
             <div class="pro-bank-meta">
-              <div><strong>Ngân hàng:</strong> ${esc(c.BANK_ID)}</div>
+              <div><strong>Ngân hàng:</strong> ${esc(bankDisplay)}</div>
               <div><strong>STK:</strong> <code>${esc(c.ACCOUNT_NO)}</code> <button type="button" class="btn btn-sm" id="proCopyStk">Copy</button></div>
               <div><strong>Chủ TK:</strong> ${esc(c.ACCOUNT_NAME)}</div>
               <div><strong>Nội dung CK:</strong> <code>${esc(memo)}</code> <button type="button" class="btn btn-sm" id="proCopyMemo">Copy</button></div>
@@ -197,7 +237,7 @@
         unlockBtn.textContent = 'Đang kiểm tra...';
         const res = await verifyAndActivate(inp.value);
         if (res.ok) {
-          msg.innerHTML = '<div class="feedback-box ok">🎉 Mở khóa thành công! Toàn bộ 140 Units đã sẵn sàng.</div>';
+          msg.innerHTML = '<div class="feedback-box ok">🎉 Mở khóa PRO 1 năm thành công! Toàn bộ 140 Units đã sẵn sàng.</div>';
           setTimeout(() => {
             closeModal();
             if (typeof onUnlocked === 'function') onUnlocked();
@@ -341,7 +381,7 @@
               <div style="font-size:28px;">🔒</div>
               <h3 style="margin:6px 0;">Chuyên mục này dành cho gói PRO</h3>
               <p style="color:var(--muted);margin:0 0 12px;">Mở khóa để dùng toàn bộ 6 tủ tình huống công sở + 140 Units (A1–C2) + 12 cuốn PDF.</p>
-              <button type="button" class="btn btn-orange" id="csUnlockBtn">👑 Mở khóa PRO trọn đời</button>
+              <button type="button" class="btn btn-orange" id="csUnlockBtn">👑 Mở khóa PRO (1 năm)</button>
             </div>
           ` : `
             <div class="pattern-grid">

@@ -1048,7 +1048,7 @@
         </div>
         ${(window.EFA_PRO && !window.EFA_PRO.isProUnlocked() && window.EFA_CONFIG) ? `
           <div class="sale-strip">
-            <span>🎁 <strong>Miễn phí 8 bài học thử (A1→C2)</strong> + Test đầu vào + Sửa 695 lỗi Vietlish. Mở khóa <strong>trọn bộ 140 bài + 12 cuốn PDF (1.618 trang)</strong> chỉ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 299000).toLocaleString('vi-VN')}đ</strong> trọn đời!</span>
+            <span>🎁 <strong>Miễn phí 8 bài học thử (A1→C2)</strong> + Test đầu vào + Sửa 695 lỗi Vietlish. Mở khóa <strong>trọn bộ 140 bài + 12 cuốn PDF (1.618 trang)</strong> chỉ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ</strong> / ${esc(window.EFA_CONFIG.PLAN_LABEL || '1 năm')}!</span>
             <button type="button" class="btn btn-sm btn-orange" id="heroUpgradeBtn">👑 Mở khóa PRO ngay</button>
           </div>
         ` : (window.EFA_CONFIG && window.EFA_CONFIG.PDF_BUNDLE_URL ? `
