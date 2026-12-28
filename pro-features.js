@@ -351,7 +351,8 @@
 
     function draw() {
       const cat = cats.find(c => c.id === activeCatId) || cats[0];
-      const locked = !cat.free && !isProUnlocked();
+      const catIdx = cats.indexOf(cat);
+      const locked = !(cat.free || catIdx < 3) && !isProUnlocked();
       const items = (cat.items || []).filter(it => {
         if (!query) return true;
         const q = query.toLowerCase();
@@ -368,7 +369,7 @@
             <button type="button" class="btn btn-sm" id="csBackBtn">← Trang chủ</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;">
-            ${cats.map(c => `<button type="button" class="pill-btn ${c.id === activeCatId ? 'active' : ''}" data-cs-cat="${c.id}">${!c.free && !isProUnlocked() ? '🔒 ' : ''}${esc(c.label)}</button>`).join('')}
+            ${cats.map((c, idx) => `<button type="button" class="pill-btn ${c.id === activeCatId ? 'active' : ''}" data-cs-cat="${c.id}">${!(c.free || idx < 3) && !isProUnlocked() ? '🔒 ' : ''}${esc(c.label)}</button>`).join('')}
           </div>
           <input type="search" id="csSearchInp" class="vocab-search" style="margin-top:10px;width:100%;max-width:420px;" placeholder="Tìm nhanh mẫu câu (vd: budget, mute, sorry, honest)..." value="${esc(query)}">
         </div>
