@@ -1,5 +1,5 @@
 /* Service Worker for English for Adults PWA (Offline Study Shell) */
-const CACHE_NAME = 'efa-studio-v3';
+const CACHE_NAME = 'efa-studio-v4';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -39,7 +39,7 @@
   let currentGame = 'flashcards';
   let vocabCatFilter = 'all';
   let vocabQuery = '';
-  let vocabCompactMode = true;
+  let vocabCompactMode = false;
   let vocabMapOpen = true;
   let homeToolsOpen = false;
   let showDiagVi = false;
@@ -1093,9 +1093,9 @@
         cat: 'glossary',
         word: g.word,
         stems: g.stems,
-        example: '',
+        example: g.example || '',
         meaning: g.meaning,
-        sentenceEn: ''
+        sentenceEn: g.sentenceEn || ''
       }))
     );
   }
