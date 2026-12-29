@@ -5,7 +5,12 @@
   const STORAGE_KEY = 'english_adults_v1';
   const CATALOG = window.ENGLISH_CATALOG;
   const STAGE_CACHE = window.ENGLISH_STAGES = window.ENGLISH_STAGES || {};
-  const PHOTO_CACHE = {};
+  const PHOTO_CACHE = (() => {
+    try { return JSON.parse(sessionStorage.getItem('efa_photo_cache_v1') || '{}'); } catch (_) { return {}; }
+  })();
+  function savePhotoCache() {
+    try { sessionStorage.setItem('efa_photo_cache_v1', JSON.stringify(PHOTO_CACHE)); } catch (_) {}
+  }
 
   const DEFAULT_STATE = {
     lastUnitId: 1,
@@ -104,21 +109,74 @@
       .trim();
   }
 
-  /* ================= Finnish TTS Engine (Dual: Online MP3 + Device) ================= */
+  /* ================= Gender-Matched English TTS Engine ================= */
   let fiVoice = null;
+  let voiceBank = { usMale: null, usFemale: null, ukMale: null, ukFemale: null, anyMale: null, anyFemale: null, fallback: null };
   let activeAudio = null;
   let activeUtterance = null;
   let speakSeqId = 0;
+
+  const MALE_VOICE_RX = /\b(guy|christopher|andrew|brian|eric|ryan|thomas|davis|roger|steffan|tony|jason|brandon|jacob|david|mark|daniel|alex|aaron|george|oliver|fred|alfie|arthur|elliot|gordon|liam|nathan|male)\b/i;
+  const FEMALE_VOICE_RX = /\b(aria|jenny|ana|ava|emma|michelle|nancy|sara|cora|elizabeth|jane|libby|sonia|maisie|zira|samantha|karen|hazel|susan|moira|victoria|kate|serena|tessa|fiona|veena|female)\b/i;
+  const MALE_SPEAKER_RX = /\b(daniel|kevin|thomas|henry|liam|david|ben|luke|paul|owen|alex|mark|ryan|connor|nathan|harry|tyler|ethan|victor|marcus|john|james|michael|robert|peter|jack|sam|tom|mr\.?|sir|dad|father|brother|uncle|grandpa|grandfather|waiter|husband|boy|man|he|him|his)\b/i;
+  const FEMALE_SPEAKER_RX = /\b(emma|claire|olivia|maya|tessa|chloe|sophie|natalie|rachel|grace|hannah|helen|tina|nina|anna|sarah|alice|mary|julia|lisa|kate|amy|laura|ms\.?|mrs\.?|miss|mom|mother|sister|aunt|grandma|grandmother|waitress|wife|girl|woman|she|her|hers)\b/i;
+
+  function inferGender(speaker, text) {
+    const sp = String(speaker || '').trim();
+    if (sp) {
+      if (FEMALE_SPEAKER_RX.test(sp) && !MALE_SPEAKER_RX.test(sp)) return 'female';
+      if (MALE_SPEAKER_RX.test(sp) && !FEMALE_SPEAKER_RX.test(sp)) return 'male';
+      const firstSp = sp.split(/[\s(]/)[0];
+      if (FEMALE_SPEAKER_RX.test(firstSp)) return 'female';
+      if (MALE_SPEAKER_RX.test(firstSp)) return 'male';
+    }
+    const tx = String(text || '');
+    const lead = tx.slice(0, 60);
+    if (/^\s*(?:mr\.|sir|dad|father|daniel|kevin|thomas|henry|liam|david|ben|luke|paul|owen|mark|ryan|connor|nathan|harry|tyler|ethan|victor|marcus|john|james|peter|tom)\b/i.test(lead)) return 'male';
+    if (/^\s*(?:ms\.|mrs\.|miss|mom|mother|emma|claire|olivia|maya|tessa|chloe|sophie|natalie|rachel|grace|hannah|helen|tina|nina|anna|sarah|alice|mary|julia|lisa|kate|amy|laura)\b/i.test(lead)) return 'female';
+    const mPron = (tx.match(/\b(he|him|his)\b/gi) || []).length;
+    const fPron = (tx.match(/\b(she|her|hers)\b/gi) || []).length;
+    if (mPron > fPron && mPron > 0) return 'male';
+    if (fPron > mPron && fPron > 0) return 'female';
+    return 'female';
+  }
+
+  function pickVoice(list, rx) {
+    return list.find(v => /natural|neural|online/i.test(v.name) && rx.test(v.name)) ||
+           list.find(v => rx.test(v.name)) || null;
+  }
 
   function detectVoices() {
     if (!('speechSynthesis' in window)) return;
     const voices = window.speechSynthesis.getVoices() || [];
     if (voices.length === 0) return;
-    fiVoice =
-      voices.find(v => v.lang && v.lang.toLowerCase() === 'en-us' && /natural|neural|online/i.test(v.name)) ||
-      voices.find(v => v.lang && v.lang.toLowerCase() === 'en-us') ||
-      voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en')) ||
-      null;
+    const enAll = voices.filter(v => v.lang && v.lang.toLowerCase().startsWith('en'));
+    const enUs = enAll.filter(v => v.lang.toLowerCase() === 'en-us');
+    const enGb = enAll.filter(v => v.lang.toLowerCase() === 'en-gb');
+    voiceBank = {
+      usMale: pickVoice(enUs, MALE_VOICE_RX),
+      usFemale: pickVoice(enUs, FEMALE_VOICE_RX),
+      ukMale: pickVoice(enGb, MALE_VOICE_RX),
+      ukFemale: pickVoice(enGb, FEMALE_VOICE_RX),
+      anyMale: pickVoice(enAll, MALE_VOICE_RX),
+      anyFemale: pickVoice(enAll, FEMALE_VOICE_RX),
+      fallback: enUs.find(v => /natural|neural|online/i.test(v.name)) || enUs[0] || enAll[0] || null
+    };
+    fiVoice = voiceBank.usFemale || voiceBank.fallback;
+  }
+
+  function chooseBestDeviceVoice(gender) {
+    const isUk = state.ttsEngine === 'online-uk';
+    if (gender === 'male') {
+      const v = isUk
+        ? (voiceBank.ukMale || voiceBank.usMale || voiceBank.anyMale)
+        : (voiceBank.usMale || voiceBank.ukMale || voiceBank.anyMale);
+      return { voice: v || voiceBank.fallback, needsPitchDrop: !v };
+    }
+    const v = isUk
+      ? (voiceBank.ukFemale || voiceBank.usFemale || voiceBank.anyFemale)
+      : (voiceBank.usFemale || voiceBank.ukFemale || voiceBank.anyFemale);
+    return { voice: v || voiceBank.fallback, needsPitchDrop: false };
   }
 
   if ('speechSynthesis' in window) {
@@ -226,7 +284,7 @@
     if (stopBtn) stopBtn.classList.add('hidden');
   }
 
-  function speakWithDeviceVoice(chunks, btn, seqId, onEnd) {
+  function speakWithDeviceVoice(chunks, btn, seqId, onEnd, gender) {
     if (!('speechSynthesis' in window)) {
       clearSpeakingUi(btn);
       showVoiceBannerIfNeeded();
@@ -235,7 +293,8 @@
       return;
     }
     if (!fiVoice) detectVoices();
-    if (!fiVoice) {
+    const chosen = chooseBestDeviceVoice(gender || 'female');
+    if (!chosen.voice) {
       showVoiceBannerIfNeeded();
       showToast('No English device voice found — try Online US/UK.');
     }
@@ -258,7 +317,8 @@
       const utter = new SpeechSynthesisUtterance(chunk);
       utter.lang = (state.ttsEngine === 'online-uk') ? 'en-GB' : 'en-US';
       utter.rate = parseFloat(state.ttsRate) || 1;
-      if (fiVoice) utter.voice = fiVoice;
+      utter.pitch = chosen.needsPitchDrop ? 0.86 : 1;
+      if (chosen.voice) utter.voice = chosen.voice;
       activeUtterance = utter;
 
       utter.onend = () => {
@@ -346,7 +406,7 @@
     playNext();
   }
 
-  function speakFi(text, btn, onEnd, keepDialogueState) {
+  function speakFi(text, btn, onEnd, keepDialogueState, genderHint) {
     const clean = cleanForSpeech(text);
     if (!clean) { if (onEnd) onEnd(); return; }
     const chunks = splitIntoChunks(clean, 170);
@@ -379,13 +439,14 @@
     }
 
     if (!fiVoice) detectVoices();
+    const gender = genderHint || inferGender('', clean);
     const mode = state.ttsEngine || 'online-us';
-    const useOnline = mode !== 'device';
-
-    if (useOnline) {
-      speakWithOnlineAudio(chunks, btn, prevSeq, onEnd);
+    const hasMaleVoice = !!(voiceBank.usMale || voiceBank.ukMale || voiceBank.anyMale);
+    // Use real device male voice whenever the speaker/subject is male (Online Google TTS is female-only)
+    if (mode === 'device' || (gender === 'male' && hasMaleVoice)) {
+      speakWithDeviceVoice(chunks, btn, prevSeq, onEnd, gender);
     } else {
-      speakWithDeviceVoice(chunks, btn, prevSeq, onEnd);
+      speakWithOnlineAudio(chunks, btn, prevSeq, onEnd);
     }
   }
 
@@ -496,7 +557,7 @@
       }
       speakFi(turn.text, null, () => {
         if (!dialogueStopFlag) setTimeout(next, 240);
-      }, true);
+      }, true, inferGender(turn.speaker, turn.text));
     }
     next();
   }
@@ -559,7 +620,7 @@
     [/\b(music|song|sing|concert|instrument|guitar|piano|radio)\b/i, '🎵', '#F3E8FF'],
     [/\b(movie|film|cinema|actor|theater|drama|show|stage)\b/i, '🎬', '#FCE7F3'],
     [/\b(sport|run|jog|swim|ski|hockey|football|soccer|gym|exercise|fitness|match|game)\b/i, '🏃', '#DCFCE7'],
-    [/\b(sauna|steam|löyly|towel|bath|shower|spa|relax|wellness)\b/i, '🧖', '#FFEDD5'],
+    [/\b(bath|shower|spa|relax|wellness|towel|soap)\b/i, '🛁', '#FFEDD5'],
     // Food & drink
     [/\b(coffee|espresso|latte|cafe|café|break)\b/i, '☕', '#FFEDD5'],
     [/\b(tea|cup|mug|hot drink)\b/i, '🍵', '#DCFCE7'],
@@ -576,10 +637,10 @@
     // Places, housing & objects
     [/\b(home|house|apartment|flat|housing|roof|building|residence|room|floor)\b/i, '🏠', '#DBEAFE'],
     [/\b(office|workplace|desk|company|firm|business|industry|factory|corporate)\b/i, '🏢', '#E0E7FF'],
-    [/\b(city|town|capital|helsinki|urban|district|neighborhood|square|street|road|avenue)\b/i, '🏙️', '#E0F2FE'],
-    [/\b(shop|store|market|supermarket|buy|sell|shopping|price|pay|receipt|cashier|customer|client)\b/i, '🛒', '#FEF3C7'],
-    [/\b(money|euro|cent|coin|bill|salary|wage|tax|bank|loan|debt|budget|cost|expense|economy|finance|invest|profit|fund)\b/i, '💶', '#DCFCE7'],
-    [/\b(hotel|cabin|cottage|mökki|stay|rent|lease|key|door|window|lock)\b/i, '🔑', '#FEF9C3'],
+    [/\b(city|town|urban|district|neighborhood|street|road|avenue|downtown)\b/i, '🏙️', '#E0F2FE'],
+    [/\b(shop|store|market|supermarket|buy|sell|shopping|price|pay|receipt|cashier|customer|client|giá|mua)\b/i, '🛒', '#FEF3C7'],
+    [/\b(money|dollar|cent|coin|bill|salary|wage|tax|bank|loan|debt|budget|cost|expense|economy|finance|invest|profit|fund|tiền|ngân hàng)\b/i, '💵', '#DCFCE7'],
+    [/\b(hotel|cabin|cottage|stay|rent|lease|key|door|window|lock|thuê|chìa khóa)\b/i, '🔑', '#FEF9C3'],
     [/\b(furniture|chair|table|sofa|couch|lamp|mirror|kitchen|bathroom|balcony)\b/i, '🛋️', '#FFEDD5'],
     [/\b(clothes|shirt|coat|jacket|dress|shoe|boot|hat|scarf|glove|wear|fashion|laundry)\b/i, '🧥', '#FCE7F3'],
     [/\b(book|novel|dictionary|read|library|page|story|literature|author|chapter|text)\b/i, '📚', '#DBEAFE'],
@@ -610,7 +671,7 @@
     [/\b(day|today|tomorrow|yesterday|week|month|year|date|calendar|monday|tuesday|wednesday|thursday|friday|saturday|sunday|holiday|annual)\b/i, '📅', '#DBEAFE'],
     [/\b(number|count|zero|one|two|three|four|five|ten|hundred|thousand|percent|statistic|average|data|chart|graph|measure|figure)\b/i, '📊', '#E0E7FF'],
     // Communication, thought, emotions
-    [/\b(speak|talk|say|tell|ask|answer|reply|question|dialogue|discuss|debate|chat|voice|speech|pronounc|vowel|consonant|syllable|letter|sound|word|language|finnish|english|bilingual|multilingual|translate|register|dialect)\b/i, '💬', '#DBEAFE'],
+    [/\b(speak|talk|say|tell|ask|answer|reply|question|dialogue|discuss|debate|chat|voice|speech|pronounc|vowel|consonant|syllable|letter|word|language|english|bilingual|multilingual|translate|register|dialect|nói|hỏi)\b/i, '💬', '#DBEAFE'],
     [/\b(listen|hear|audio|ear|sound|noise|quiet|silence|calm)\b/i, '👂', '#E0F2FE'],
     [/\b(eye|see|look|watch|view|visible|observe|notice|focus|attention|perspective|vision)\b/i, '👁️', '#F3E8FF'],
     [/\b(happy|glad|joy|cheerful|smile|fun|enjoy|pleasant|nice|wonderful|great|good|fantastic|proud|celebrat)\b/i, '😊', '#DCFCE7'],
@@ -621,7 +682,11 @@
     [/\b(goal|target|plan|strategy|project|step|progress|achieve|success|mastery|trophy|award|certificate|capstone|portfolio|exam|test|score|grade)\b/i, '🎯', '#DBEAFE'],
     [/\b(government|parliament|policy|election|vote|democracy|citizen|society|public|state|nation|reform|municipality|council|welfare|union|tax)\b/i, '🏛️', '#E0E7FF'],
     [/\b(news|media|newspaper|journal|press|article|report|publish|source|cite|reference|archive|review)\b/i, '📰', '#F1F5F9'],
-    [/\b(culture|tradition|history|heritage|myth|festival|flag|finland|suomi|nordic|custom)\b/i, '🇫🇮', '#DBEAFE'],
+    [/\b(culture|tradition|history|heritage|myth|festival|flag|custom|văn hóa|truyền thống)\b/i, '🌍', '#DBEAFE'],
+    [/\b(law|legal|contract|clause|liability|statute|tuân thủ|pháp lý|hợp đồng)\b/i, '⚖️', '#E0E7FF'],
+    [/\b(clothes|shirt|pants|jacket|shoes|hat|mặc|áo|quần)\b/i, '👕', '#FCE7F3'],
+    [/\b(travel|passport|luggage|airport|hộ chiếu|hành lý)\b/i, '🧳', '#E0F2FE'],
+    [/\b(health|fever|medicine|thuốc|bệnh|sức khỏe)\b/i, '🩺', '#DCFCE7'],
     [/\b(clock|wait|stay|continue|forever|always|still|already|again|repeat|daily|routine)\b/i, '🔄', '#E0F2FE'],
     [/\b(big|large|huge|tall|long|broad|wide|grow|increase|expand|rise|strong|power)\b/i, '📈', '#DCFCE7'],
     [/\b(small|tiny|little|short|narrow|drop|decrease|reduce|weak|limit|rare|few)\b/i, '📉', '#FEE2E2'],
@@ -648,44 +713,98 @@
   function renderPicTile(item, lg) {
     const v = getVisualForWord(item.meaning, item.word);
     const cacheKey = photoKey(item);
-    const cachedUrl = PHOTO_CACHE[cacheKey];
+    const cachedUrl = cacheKey ? PHOTO_CACHE[cacheKey] : '';
     const cls = lg ? 'pic-tile lg' : 'pic-tile';
     if (cachedUrl && cachedUrl !== 'none') {
-      return `<div class="${cls}" style="background:${v.bg}"><img src="${esc(cachedUrl)}" alt="${esc(item.meaning)}" loading="lazy"></div>`;
+      return `<div class="${cls}" style="background:${v.bg}" data-auto-photo="${item.n}"><img src="${esc(cachedUrl)}" alt="${esc(item.word)}" loading="lazy"></div>`;
     }
     const fontStyle = v.isText ? `font-size:${lg ? 32 : 18}px;font-weight:800;color:#1E40AF;` : '';
-    return `<div class="${cls}" style="background:${v.bg};${fontStyle}">${esc(v.icon)}</div>`;
+    return `<div class="${cls}" style="background:${v.bg};${fontStyle}" data-auto-photo="${item.n}">${esc(v.icon)}</div>`;
   }
+
+  const SKIP_PHOTO_WORDS = new Set(['am','is','are','was','were','be','been','being','the','a','an','of','in','on','at','to','for','by','with','from','into','onto','not','no','yes','very','so','too','if','or','and','but','as','it','he','she','we','they','you','me','my','your','his','her','our','their','this','that','these','those','do','does','did','can','could','will','would','shall','should','may','might','must','have','has','had','there','here','who','what','where','when','why','how','which']);
 
   function photoKey(item) {
-    return (item.meaning || item.word || '').toLowerCase().split(/[\/,;()]/)[0].trim();
+    let w = String((item && item.word) || '')
+      .replace(/\*\*/g, '')
+      .replace(/\*/g, '')
+      .replace(/\/[^/]*\//g, '')
+      .replace(/\([^)]*\)/g, '')
+      .split(/[\/,;–—]/)[0]
+      .replace(/^(to|a|an|the)\s+/i, '')
+      .replace(/[?!.:'"]/g, '')
+      .trim()
+      .toLowerCase();
+    if (!w || w.length < 3 || SKIP_PHOTO_WORDS.has(w)) return '';
+    if (w.split(/\s+/).length > 2) return '';
+    return w;
   }
 
-  async function fetchWikiPhoto(item, tileEl, btnEl) {
-    const key = photoKey(item);
-    if (!key) return;
-    if (PHOTO_CACHE[key] && PHOTO_CACHE[key] !== 'none') {
-      tileEl.innerHTML = `<img src="${esc(PHOTO_CACHE[key])}" alt="${esc(item.meaning)}">`;
-      return;
+  const photoQueue = [];
+  let activePhotoFetches = 0;
+  function drainPhotoQueue() {
+    while (activePhotoFetches < 3 && photoQueue.length > 0) {
+      const job = photoQueue.shift();
+      if (!job || !document.body.contains(job.tileEl)) continue;
+      if (PHOTO_CACHE[job.key]) {
+        if (PHOTO_CACHE[job.key] !== 'none') {
+          job.tileEl.innerHTML = `<img src="${esc(PHOTO_CACHE[job.key])}" alt="${esc(job.word)}" loading="lazy">`;
+        }
+        continue;
+      }
+      activePhotoFetches++;
+      fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(job.key)}`)
+        .then(r => (r.ok ? r.json() : null))
+        .then(data => {
+          const thumb = data && data.thumbnail && data.thumbnail.source;
+          PHOTO_CACHE[job.key] = thumb || 'none';
+          savePhotoCache();
+          if (thumb && document.body.contains(job.tileEl)) {
+            job.tileEl.innerHTML = `<img src="${esc(thumb)}" alt="${esc(job.word)}" loading="lazy">`;
+          }
+        })
+        .catch(() => { PHOTO_CACHE[job.key] = 'none'; })
+        .finally(() => {
+          activePhotoFetches--;
+          setTimeout(drainPhotoQueue, 45);
+        });
     }
-    const orig = btnEl.textContent;
-    btnEl.textContent = '…';
-    btnEl.disabled = true;
-    try {
-      const q = encodeURIComponent(key.replace(/^(to|a|an|the)\s+/i, '').trim());
-      const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${q}`);
-      if (!res.ok) throw new Error('not found');
-      const data = await res.json();
-      const thumb = data && data.thumbnail && data.thumbnail.source;
-      if (!thumb) throw new Error('no thumb');
-      PHOTO_CACHE[key] = thumb;
-      tileEl.innerHTML = `<img src="${esc(thumb)}" alt="${esc(item.meaning)}">`;
-      btnEl.textContent = '✓ Photo';
-    } catch (_) {
-      PHOTO_CACHE[key] = 'none';
-      btnEl.textContent = orig;
-      btnEl.disabled = false;
-      showToast('No free photo found for this term — using symbol card.');
+  }
+
+  function scheduleAutoPhotos(container, items) {
+    if (!container || !items || !items.length) return;
+    const byId = new Map();
+    items.forEach(it => byId.set(String(it.n), it));
+    const tiles = Array.from(container.querySelectorAll('[data-auto-photo]'));
+    if (!tiles.length) return;
+
+    function queueTile(tile) {
+      const item = byId.get(tile.dataset.autoPhoto);
+      if (!item) return;
+      const key = photoKey(item);
+      if (!key) return;
+      if (PHOTO_CACHE[key]) {
+        if (PHOTO_CACHE[key] !== 'none' && !tile.querySelector('img')) {
+          tile.innerHTML = `<img src="${esc(PHOTO_CACHE[key])}" alt="${esc(item.word)}" loading="lazy">`;
+        }
+        return;
+      }
+      photoQueue.push({ key, word: item.word, tileEl: tile });
+      drainPhotoQueue();
+    }
+
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach(en => {
+          if (en.isIntersecting) {
+            io.unobserve(en.target);
+            queueTile(en.target);
+          }
+        });
+      }, { rootMargin: '240px' });
+      tiles.forEach(t => io.observe(t));
+    } else {
+      tiles.slice(0, 18).forEach(queueTile);
     }
   }
 
@@ -1237,7 +1356,8 @@
                   <button type="button" class="cute-heart-btn" data-fav="${u.id}" aria-label="Lưu yêu thích" title="Lưu yêu thích">${fav ? '❤️' : '🤍'}</button>
                 </div>
                 <div class="cute-art-bubble" style="background:${vis.bg};">${vis.emoji}</div>
-                <div class="cute-card-title">${esc(u.enTitle)}</div>
+                <div class="cute-card-title">${esc(u.fiTitle)}</div>
+                <div class="cute-card-sub">${esc(u.enTitle)}</div>
                 <div class="cute-card-meta">
                   <span>Unit ${u.id} · ${totalU} từ</span>
                   ${sc ? `<span class="cute-card-score">${sc.got}/${sc.total}đ</span>` : ''}
@@ -2066,7 +2186,6 @@
                     <div class="vocab-btns">
                       <button type="button" class="tts-btn" data-speak="${esc(item.word)}">🔊 Từ</button>
                       ${item.example ? `<button type="button" class="tts-btn" data-speak="${esc(item.example)}">🔊 Câu</button>` : ''}
-                      <button type="button" class="btn btn-sm" data-photo="${item.n}" title="Tải ảnh minh họa miễn phí từ Wikipedia">📷 Ảnh</button>
                     </div>
                     <label class="master-check">
                       <input type="checkbox" data-master="${mk}" ${mastered ? 'checked' : ''}>
@@ -2118,15 +2237,8 @@
       btn.addEventListener('click', () => speakFi(btn.dataset.speak, btn));
     });
 
-    panel.querySelectorAll('[data-photo]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const n = parseInt(btn.dataset.photo, 10);
-        const item = all.find(x => x.n === n);
-        const card = btn.closest('.vocab-card');
-        const tile = card && card.querySelector('.pic-tile');
-        if (item && tile) fetchWikiPhoto(item, tile, btn);
-      });
-    });
+    // Automatically fetch real Wikipedia photos as cards scroll into view (no clicking!)
+    scheduleAutoPhotos(panel, filtered);
 
     panel.querySelectorAll('[data-master]').forEach(cb => {
       cb.addEventListener('change', () => {
@@ -2213,7 +2325,7 @@
                    <div class="fc-hint">Click card to reveal meaning &amp; example</div>`
                 : `<div class="fc-meaning">${esc(card.meaning)}</div>
                    ${card.sentenceEn ? `<div class="fc-example-en">${inlineMd(card.sentenceEn)}</div>` : ''}
-                   <div class="fc-hint">Say it in Finnish, then click to flip!</div>`)
+                   <div class="fc-hint">Nói bằng tiếng Anh, rồi bấm lật thẻ!</div>`)
             : `<div class="fc-word">${esc(card.word)}</div>
                ${card.stems ? `<div class="fc-stems">(${esc(card.stems)})</div>` : ''}
                <div class="fc-meaning">${esc(card.meaning)}</div>
@@ -2240,6 +2352,7 @@
     if (speakW) speakW.addEventListener('click', (e) => { e.stopPropagation(); speakFi(card.word, speakW); });
     const speakS = document.getElementById('fcSpeakSent');
     if (speakS) speakS.addEventListener('click', (e) => { e.stopPropagation(); speakFi(card.example, speakS); });
+    scheduleAutoPhotos(stage, [card]);
 
     const flip = () => {
       fcState.flipped = !fcState.flipped;
@@ -2595,7 +2708,7 @@
               <div class="bubble ${cls}" data-turn="${i}" data-speaker="${esc(t.speaker)}">
                 <div class="bubble-head">
                   <span class="bubble-speaker">${esc(t.speaker)}</span>
-                  <button type="button" class="tts-btn" data-speak="${esc(t.text)}">🔊</button>
+                  <button type="button" class="tts-btn" data-speak="${esc(t.text)}" data-speaker="${esc(t.speaker)}">🔊</button>
                 </div>
                 <div class="bubble-text">${inlineMd(t.text)}</div>
               </div>
@@ -2740,7 +2853,7 @@
       playReadingHighlighted(sentSpans, e.currentTarget);
     });
     panel.querySelectorAll('[data-speak]').forEach(btn => {
-      btn.addEventListener('click', () => speakFi(btn.dataset.speak, btn));
+      btn.addEventListener('click', () => speakFi(btn.dataset.speak, btn, null, false, btn.dataset.speaker ? inferGender(btn.dataset.speaker, btn.dataset.speak) : ''));
     });
 
     panel.querySelectorAll('[data-shadow]').forEach(cb => {

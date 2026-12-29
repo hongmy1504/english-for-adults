@@ -98,7 +98,7 @@ window.ENGLISH_STUDIO_DATA = {
     { v1: 'deal', v2: 'dealt', v3: 'dealt', ipa: '/diːl/', vi: 'xử lý, chia bài', ex: 'He dealt calmly with the issue.' },
     { v1: 'dig', v2: 'dug', v3: 'dug', ipa: '/dɪɡ/', vi: 'đào', ex: 'They dug a small garden hole.' },
     { v1: 'do', v2: 'did', v3: 'done', ipa: '/duː/', vi: 'làm', ex: 'I have done all my homework.' },
-    { v1: 'draw', v2: 'drew', v3: 'drawn', ipa: '/drɔː/', vi: 'vẽ, kéo', ex: 'Linh drew a smiling cloud.' },
+    { v1: 'draw', v2: 'drew', v3: 'drawn', ipa: '/drɔː/', vi: 'vẽ, kéo', ex: 'Emma drew a smiling cloud.' },
     { v1: 'dream', v2: 'dreamt / dreamed', v3: 'dreamt / dreamed', ipa: '/driːm/', vi: 'mơ', ex: 'I dreamt of flying last night.' },
     { v1: 'drink', v2: 'drank', v3: 'drunk', ipa: '/drɪŋk/', vi: 'uống', ex: 'He drank two glasses of water.' },
     { v1: 'drive', v2: 'drove', v3: 'driven', ipa: '/draɪv/', vi: 'lái xe', ex: 'We drove along the coast.' },
@@ -194,7 +194,7 @@ window.ENGLISH_STUDIO_DATA = {
     { v1: 'understand', v2: 'understood', v3: 'understood', ipa: '/ˌʌn.dəˈstænd/', vi: 'hiểu', ex: 'Now I understand the rule.' },
     { v1: 'wake', v2: 'woke', v3: 'woken', ipa: '/weɪk/', vi: 'thức dậy', ex: 'I woke up early and smiled.' },
     { v1: 'wear', v2: 'wore', v3: 'worn', ipa: '/weər/', vi: 'mặc, đeo', ex: 'She wore a bright yellow coat.' },
-    { v1: 'win', v2: 'won', v3: 'won', ipa: '/wɪn/', vi: 'chiến thắng', ex: 'Linh won first prize!' },
+    { v1: 'win', v2: 'won', v3: 'won', ipa: '/wɪn/', vi: 'chiến thắng', ex: 'Emma won first prize!' },
     { v1: 'write', v2: 'wrote', v3: 'written', ipa: '/raɪt/', vi: 'viết', ex: 'He wrote a heartfelt note.' }
   ],
 
@@ -206,7 +206,7 @@ window.ENGLISH_STUDIO_DATA = {
       vocab: [{ w: 'rainy', vi: 'có mưa' }, { w: 'warm', vi: 'ấm áp' }, { w: 'window', vi: 'cửa sổ' }, { w: 'smile', vi: 'mỉm cười' }],
       sentences: [
         { en: 'It is a rainy Tuesday morning.', vi: 'Đó là một buổi sáng thứ Ba có mưa.' },
-        { en: 'Lan walks into a small café near her office.', vi: 'Lan bước vào một quán cà phê nhỏ gần văn phòng.' },
+        { en: 'Claire walks into a small café near her office.', vi: 'Claire bước vào một quán cà phê nhỏ gần văn phòng.' },
         { en: 'The café smells like fresh coffee and warm bread.', vi: 'Quán có mùi cà phê mới pha và bánh mì ấm.' },
         { en: 'She sits by the big window and watches the rain.', vi: 'Cô ngồi cạnh khung cửa sổ lớn và ngắm mưa rơi.' },
         { en: 'A friendly waiter brings her menu.', vi: 'Một anh phục vụ thân thiện mang thực đơn tới cho cô.' },
@@ -224,15 +224,15 @@ window.ENGLISH_STUDIO_DATA = {
       vocab: [{ w: 'kitten', vi: 'mèo con' }, { w: 'sofa', vi: 'ghế sofa' }, { w: 'sunlight', vi: 'ánh nắng' }, { w: 'blanket', vi: 'chăn mỏng' }],
       sentences: [
         { en: 'Milo is a small orange cat with green eyes.', vi: 'Milo là một chú mèo nhỏ màu cam có đôi mắt xanh lá.' },
-        { en: 'He lives in a quiet apartment with his owner, Minh.', vi: 'Chú sống trong một căn hộ yên tĩnh cùng chủ là Minh.' },
+        { en: 'He lives in a quiet apartment with his owner, Daniel.', vi: 'Chú sống trong một căn hộ yên tĩnh cùng chủ là Daniel.' },
         { en: 'Every morning at seven, Milo jumps onto the bed.', vi: 'Mỗi sáng lúc 7 giờ, Milo lại nhảy lên giường.' },
-        { en: 'He gently touches Minh’s nose with his soft paw.', vi: 'Chú khẽ chạm bàn chân mềm mại vào mũi Minh.' },
-        { en: 'Minh laughs and wakes up to give Milo breakfast.', vi: 'Minh bật cười rồi dậy cho Milo ăn sáng.' },
+        { en: 'He gently touches Daniel’s nose with his soft paw.', vi: 'Chú khẽ chạm bàn chân mềm mại vào mũi Daniel.' },
+        { en: 'Daniel laughs and wakes up to give Milo breakfast.', vi: 'Daniel bật cười rồi dậy cho Milo ăn sáng.' },
         { en: 'After eating, Milo walks to the sunny balcony.', vi: 'Ăn xong, Milo đi ra ban công đầy nắng.' },
         { en: 'He loves chasing tiny shadows on the floor.', vi: 'Chú rất thích đuổi theo những cái bóng nhỏ trên sàn.' },
         { en: 'At noon, Milo curls up inside a soft blue blanket.', vi: 'Buổi trưa, Milo cuộn tròn trong chiếc chăn xanh mềm mại.' },
-        { en: 'He sleeps happily while Minh works on his laptop.', vi: 'Chú ngủ ngon lành trong khi Minh làm việc trên laptop.' },
-        { en: 'Minh thinks Milo is the best roommate in the world.', vi: 'Minh nghĩ Milo chính là người bạn cùng phòng tuyệt nhất thế giới.' }
+        { en: 'He sleeps happily while Daniel works on his laptop.', vi: 'Chú ngủ ngon lành trong khi Daniel làm việc trên laptop.' },
+        { en: 'Daniel thinks Milo is the best roommate in the world.', vi: 'Daniel nghĩ Milo chính là người bạn cùng phòng tuyệt nhất thế giới.' }
       ]
     },
     {
@@ -241,14 +241,14 @@ window.ENGLISH_STUDIO_DATA = {
       summary: 'Đôi khi lỡ chuyến xe lại mang đến một cuộc gặp gỡ thú vị.',
       vocab: [{ w: 'hurry', vi: 'vội vã' }, { w: 'missed', vi: 'bỏ lỡ' }, { w: 'bench', vi: 'ghế dài' }, { w: 'laughter', vi: 'tiếng cười' }],
       sentences: [
-        { en: 'Yesterday morning, Hoa woke up twenty minutes late.', vi: 'Sáng hôm qua, Hoa thức dậy muộn hai mươi phút.' },
+        { en: 'Yesterday morning, Olivia woke up twenty minutes late.', vi: 'Sáng hôm qua, Olivia thức dậy muộn hai mươi phút.' },
         { en: 'She brushed her teeth quickly and ran to the bus stop.', vi: 'Cô đánh răng thật nhanh rồi chạy vội ra trạm xe buýt.' },
         { en: 'Unfortunately, the number 18 bus had just left the stop.', vi: 'Tiếc thay, chuyến xe buýt số 18 vừa mới rời bến.' },
-        { en: 'Hoa sighed and sat down on the wooden bench.', vi: 'Hoa thở dài và ngồi xuống chiếc ghế gỗ.' },
+        { en: 'Olivia sighed and sat down on the wooden bench.', vi: 'Olivia thở dài và ngồi xuống chiếc ghế gỗ.' },
         { en: 'The next bus would not arrive for another fifteen minutes.', vi: 'Mười lăm phút nữa mới có chuyến tiếp theo.' },
         { en: 'Beside her, a young man was reading an English travel book.', vi: 'Bên cạnh cô, một chàng trai trẻ đang đọc cuốn sách du lịch tiếng Anh.' },
         { en: 'He noticed her sad face and asked, "Did you miss the 18 too?"', vi: 'Anh để ý vẻ mặt buồn của cô và hỏi: "Bạn cũng lỡ chuyến 18 à?"' },
-        { en: 'Hoa laughed and nodded, and soon they started chatting about travel.', vi: 'Hoa bật cười gật đầu, và chẳng mấy chốc hai người đã trò chuyện về du lịch.' },
+        { en: 'Olivia laughed and nodded, and soon they started chatting about travel.', vi: 'Olivia bật cười gật đầu, và chẳng mấy chốc hai người đã trò chuyện về du lịch.' },
         { en: 'When the next bus finally arrived, fifteen minutes felt like two.', vi: 'Khi chuyến xe tiếp theo tới, mười lăm phút trôi nhanh như chỉ có hai phút.' },
         { en: 'They exchanged numbers and promised to grab coffee next weekend.', vi: 'Họ trao đổi số điện thoại và hẹn cuối tuần sau đi uống cà phê.' },
         { en: 'Sometimes, missing a bus is just a lucky surprise.', vi: 'Đôi khi, lỡ một chuyến xe lại là một bất ngờ may mắn.' }
@@ -278,7 +278,7 @@ window.ENGLISH_STUDIO_DATA = {
       summary: 'Thói quen nhỏ mỗi tối giúp tâm trí bình yên và tiếng Anh tiến bộ.',
       vocab: [{ w: 'scroll', vi: 'lướt màn hình' }, { w: 'journal', vi: 'nhật ký' }, { w: 'calm', vi: 'bình tĩnh' }, { w: 'habit', vi: 'thói quen' }],
       sentences: [
-        { en: 'For years, Nam scrolled through social media until midnight.', vi: 'Suốt nhiều năm, Nam cứ lướt mạng xã hội đến tận nửa đêm.' },
+        { en: 'For years, Nathan scrolled through social media until midnight.', vi: 'Suốt nhiều năm, Nathan cứ lướt mạng xã hội đến tận nửa đêm.' },
         { en: 'He always woke up exhausted and forgot most of what he read.', vi: 'Anh luôn thức dậy trong trạng thái mệt rã rời và quên sạch những gì đã đọc.' },
         { en: 'One evening, his friend suggested trying a ten-minute rule.', vi: 'Một buổi tối, bạn anh gợi ý thử quy tắc mười phút.' },
         { en: 'Instead of watching loud videos, he read one short story in English.', vi: 'Thay vì xem video ồn ào, anh đọc một mẩu truyện ngắn bằng tiếng Anh.' },
@@ -332,13 +332,13 @@ window.ENGLISH_STUDIO_DATA = {
       summary: 'Viết ra cảm xúc giúp ta hiểu rõ chính mình hơn trước khi nói lời quan trọng.',
       vocab: [{ w: 'perspective', vi: 'góc nhìn' }, { w: 'resentment', vi: 'sự bực dọc' }, { w: 'clarify', vi: 'làm sáng tỏ' }, { w: 'gratitude', vi: 'lòng biết ơn' }],
       sentences: [
-        { en: 'After a heated disagreement with her sister, Mai felt hurt and misunderstood.', vi: 'Sau cuộc tranh cãi gay gắt với chị gái, Mai thấy tổn thương và không được thấu hiểu.' },
+        { en: 'After a heated disagreement with her sister, Maya felt hurt and misunderstood.', vi: 'Sau cuộc tranh cãi gay gắt với chị gái, Maya thấy tổn thương và không được thấu hiểu.' },
         { en: 'She sat down to draft a long email listing every unfair remark.', vi: 'Cô ngồi xuống soạn một email dài liệt kê từng câu nói thiếu công bằng.' },
         { en: 'As the paragraphs piled up, her resentment slowly turned into exhaustion.', vi: 'Khi các đoạn văn càng lúc càng dài, cơn bực dọc dần chuyển thành mệt mỏi.' },
         { en: 'Wisely, she decided to leave the draft untouched until the following morning.', vi: 'Khôn ngoan thay, cô quyết định để nguyên bản nháp đến tận sáng hôm sau.' },
         { en: 'When she reread it over morning tea, the harsh tone startled her.', vi: 'Khi đọc lại lúc uống trà sáng, giọng điệu gay gắt khiến chính cô giật mình.' },
         { en: 'Her sister’s perspective suddenly seemed less selfish and far more tired.', vi: 'Góc nhìn của chị gái bỗng trông bớt ích kỷ mà đầy vẻ mệt mỏi hơn nhiều.' },
-        { en: 'Writing had helped clarify what Mai truly wanted: connection, not victory.', vi: 'Việc viết ra giúp Mai sáng tỏ điều cô thật sự muốn: sự gắn kết chứ không phải phần thắng.' },
+        { en: 'Writing had helped clarify what Maya truly wanted: connection, not victory.', vi: 'Việc viết ra giúp Maya sáng tỏ điều cô thật sự muốn: sự gắn kết chứ không phải phần thắng.' },
         { en: 'So she deleted the angry draft and sent one short message filled with warmth.', vi: 'Thế là cô xóa bản nháp giận dữ và gửi đi một tin nhắn ngắn đầy ấm áp.' },
         { en: '"Can we grab pho tonight? I miss talking calmly with you."', vi: '"Tối nay mình đi ăn phở nhé? Em nhớ cảm giác nói chuyện bình yên với chị."' },
         { en: 'Within seconds, the reply arrived with a single tearful heart emoji.', vi: 'Chỉ vài giây sau, tin nhắn hồi âm tới cùng một trái tim đầy xúc động.' }

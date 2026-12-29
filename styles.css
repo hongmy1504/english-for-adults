@@ -1609,14 +1609,38 @@ button, input, select, textarea {
   font-size: 14.5px;
   font-weight: 800;
   color: #2D2A26;
-  line-height: 1.32;
-  margin-bottom: 6px;
+  line-height: 1.3;
+  margin-bottom: 3px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  min-height: 38px;
+  min-height: 36px;
 }
+.cute-card-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  line-height: 1.3;
+  margin-bottom: 7px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 31px;
+}
+body.dark-mode .cute-card-sub { color: #B8AEA0; }
+.pic-tile {
+  overflow: hidden;
+}
+.pic-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  animation: fadeInPic 0.25s ease;
+}
+@keyframes fadeInPic { from { opacity: 0; } to { opacity: 1; } }
 .cute-card-meta {
   font-size: 12px;
   font-weight: 600;
