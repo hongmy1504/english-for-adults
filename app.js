@@ -1716,6 +1716,7 @@
             <span class="badge badge-green">${totalW} từ vựng</span>
           </div>
           <div class="unit-nav-btns">
+            <button type="button" class="btn btn-sm" id="unitHomeBtn" title="Quay về Trang chủ">← Trang chủ</button>
             <button type="button" class="btn btn-sm" id="unitAudioBtn" title="Nghe rảnh tay toàn bộ từ vựng bài này">🎧 Nghe rảnh tay</button>
             <button type="button" class="btn btn-sm" id="prevUnitBtn" ${u.id <= 1 ? 'disabled' : ''}>← Bài trước</button>
             <button type="button" class="btn btn-sm" id="nextUnitBtn" ${u.id >= CATALOG.totalUnits ? 'disabled' : ''}>Bài sau →</button>
@@ -1733,16 +1734,17 @@
       </header>
 
       <nav class="unit-tabs" role="tablist">
-        <button type="button" class="unit-tab ${currentTab === 'learn' ? 'active' : ''}" data-tab="learn">📖 Kiến thức &amp; Ngữ pháp</button>
-        <button type="button" class="unit-tab ${currentTab === 'vocab' ? 'active' : ''}" data-tab="vocab">🗂️ Từ vựng (${totalW})</button>
-        <button type="button" class="unit-tab ${currentTab === 'games' ? 'active' : ''}" data-tab="games">⚡ Ôn tập nhanh</button>
-        <button type="button" class="unit-tab ${currentTab === 'dialogue' ? 'active' : ''}" data-tab="dialogue">🎧 Hội thoại &amp; Bài đọc</button>
-        <button type="button" class="unit-tab ${currentTab === 'exercises' ? 'active' : ''}" data-tab="exercises">✍️ Bài tập &amp; Đáp án</button>
+        <button type="button" class="unit-tab ${currentTab === 'learn' ? 'active' : ''}" data-tab="learn"><span class="tab-ico">📖</span><span class="tab-lbl">Học bài</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'vocab' ? 'active' : ''}" data-tab="vocab"><span class="tab-ico">🗂️</span><span class="tab-lbl">Từ vựng (${totalW})</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'games' ? 'active' : ''}" data-tab="games"><span class="tab-ico">⚡</span><span class="tab-lbl">Ôn tập</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'dialogue' ? 'active' : ''}" data-tab="dialogue"><span class="tab-ico">🎧</span><span class="tab-lbl">Nghe &amp; Đọc</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'exercises' ? 'active' : ''}" data-tab="exercises"><span class="tab-ico">✍️</span><span class="tab-lbl">Bài tập</span></button>
       </nav>
 
       <div id="tabPanel"></div>
     `;
 
+    document.getElementById('unitHomeBtn').addEventListener('click', renderDashboard);
     document.getElementById('prevUnitBtn').addEventListener('click', () => openUnit(u.id - 1, currentTab));
     document.getElementById('nextUnitBtn').addEventListener('click', () => openUnit(u.id + 1, currentTab));
     const uAudioBtn = document.getElementById('unitAudioBtn');
@@ -1780,6 +1782,7 @@
         currentTab = btn.dataset.tab;
         main.querySelectorAll('.unit-tab').forEach(b => b.classList.toggle('active', b === btn));
         renderActiveTab();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     });
 
@@ -3024,21 +3027,46 @@
       });
     }
 
-    // PWA Install Prompt & Service Worker registration
+    // PWA Install Prompt & 2-Line iPhone/Android Guide
     let deferredInstallPrompt = null;
     const pwaBtn = document.getElementById('pwaInstallBtn');
+    function openPwaGuide() {
+      const old = document.getElementById('pwaGuideModal');
+      if (old) old.remove();
+      const wrap = document.createElement('div');
+      wrap.id = 'pwaGuideModal';
+      wrap.className = 'pro-modal-backdrop';
+      wrap.innerHTML = `
+        <div class="pro-modal pwa-guide-modal">
+          <button type="button" class="pro-close" id="pwaGuideClose" aria-label="Đóng">✕</button>
+          <div style="font-size:40px;margin-bottom:6px;">📲</div>
+          <h2>Cài như App trên điện thoại</h2>
+          <p style="color:var(--muted);font-size:13.5px;margin:0;">Học offline mọi lúc — trên xe buýt, nằm giường hay giờ nghỉ!</p>
+          <div class="pwa-guide-steps">
+            <div><strong>🍎 iPhone (Safari):</strong> Bấm nút <strong>Chia sẻ (⬆️)</strong> ở dưới → chọn <strong>Thêm vào MH chính</strong>.</div>
+            <div><strong>🤖 Android (Chrome):</strong> Bấm dấu <strong>⋮</strong> góc trên phải → chọn <strong>Cài đặt ứng dụng</strong>.</div>
+          </div>
+          <button type="button" class="btn btn-primary" id="pwaGuideOk" style="width:100%;justify-content:center;">Đã hiểu!</button>
+        </div>`;
+      document.body.appendChild(wrap);
+      const closeG = () => wrap.remove();
+      wrap.addEventListener('click', (e) => { if (e.target === wrap) closeG(); });
+      document.getElementById('pwaGuideClose').addEventListener('click', closeG);
+      document.getElementById('pwaGuideOk').addEventListener('click', closeG);
+    }
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       deferredInstallPrompt = e;
-      if (pwaBtn) pwaBtn.classList.remove('hidden');
     });
     if (pwaBtn) {
       pwaBtn.addEventListener('click', async () => {
-        if (!deferredInstallPrompt) return;
-        deferredInstallPrompt.prompt();
-        try { await deferredInstallPrompt.userChoice; } catch (_) {}
-        deferredInstallPrompt = null;
-        pwaBtn.classList.add('hidden');
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          try { await deferredInstallPrompt.userChoice; } catch (_) {}
+          deferredInstallPrompt = null;
+        } else {
+          openPwaGuide();
+        }
       });
     }
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
