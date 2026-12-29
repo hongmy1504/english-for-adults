@@ -1249,11 +1249,12 @@ button, input, select, textarea {
 /* Clean inline code/IPA highlight (replaces raw Markdown backticks) */
 .inline-hl {
   font-family: inherit;
+  font-size: inherit;
   font-weight: 600;
-  color: #1E40AF;
-  background: #EFF6FF;
-  padding: 1px 5px;
-  border-radius: 5px;
+  color: #1E3A8A;
+  background: rgba(30, 58, 138, 0.06);
+  padding: 0 4px;
+  border-radius: 4px;
   white-space: normal;
   overflow-wrap: anywhere;
   box-decoration-break: clone;
@@ -2132,7 +2133,7 @@ body.dark-mode .pro-qr-box { background: #FFFFFF; color: #1E293B; }
 body.dark-mode .pro-code-input,
 body.dark-mode .vocab-search,
 body.dark-mode .blank-input { background: #1C1917; color: #F5EFE6; border-color: #44403C; }
-body.dark-mode .inline-hl { background: #1E293B; color: #93C5FD; }
+body.dark-mode .inline-hl { background: rgba(147, 197, 253, 0.12); color: #BFDBFE; }
 body.dark-mode .ipa-tile.diph { background: #2F2318; border-color: #5C3820; }
 body.dark-mode .ipa-tile.cons { background: #182736; border-color: #284563; }
 body.dark-mode .ipa-tile.cons.voiced { background: #15291E; border-color: #234D36; }
@@ -2293,8 +2294,9 @@ body.dark-mode .unit-tab.active {
 }
 
 @media (max-width: 640px) {
-  /* Clean compact topbar that NEVER overflows on 360px–430px phones */
+  /* Scrollable topbar so sticky Unit tabs stay 100% visible & give +150px reading space */
   .topbar {
+    position: static;
     flex-wrap: wrap;
     height: auto;
     padding: 8px 10px;
@@ -2305,9 +2307,10 @@ body.dark-mode .unit-tab.active {
   .topbar-left { flex: 1; min-width: 0; gap: 6px; }
   .topbar-right {
     width: 100%;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: flex-start;
-    gap: 5px;
+    align-items: center;
+    gap: 4px;
     min-width: 0;
   }
   .brand-flag { width: 30px; height: 30px; font-size: 15px; border-radius: 9px; }
@@ -2316,21 +2319,23 @@ body.dark-mode .unit-tab.active {
   #overallPill,
   #sfxToggle,
   #pwaInstallBtn { display: none !important; }
-  #proStatusBtn { padding: 5px 9px; font-size: 11px; margin-left: auto; }
-  #themeToggle { width: 30px; height: 30px; font-size: 14px; }
+  #proStatusBtn { padding: 4px 8px; font-size: 11px; margin-left: auto; white-space: nowrap; flex-shrink: 0; }
+  #themeToggle { width: 28px; height: 28px; font-size: 13.5px; flex-shrink: 0; }
+  #langToggle { padding: 4px 6px; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
   .topbar-center { order: 3; width: 100%; max-width: none; }
-  .speed-control { padding: 3px 6px; font-size: 11.5px; max-width: 100%; }
-  .speed-control select { font-size: 11.5px; max-width: 105px; }
+  .speed-control { padding: 3px 5px; font-size: 11px; max-width: 100%; flex-shrink: 1; min-width: 0; }
+  .speed-control select { font-size: 11px; max-width: 82px; }
+  .speed-ico { display: none; }
   #globalSearch { padding: 7px 12px 7px 32px; font-size: 13px; }
 
-  /* Sticky TOP tab strip inside Units (easy to spot & never covers content!) */
+  /* Sticky TOP tab strip inside Units (easy to spot & never occluded!) */
   .unit-tabs {
     position: sticky;
     top: 0;
     bottom: auto;
     left: auto;
     right: auto;
-    z-index: 35;
+    z-index: 40;
     margin: 0 0 12px;
     border-radius: 16px;
     border: 1.5px solid var(--line);
@@ -2587,16 +2592,36 @@ html, body {
   overflow-wrap: break-word;
 }
 
-/* 2. Consistent, calm typography scale */
-.md-body {
+/* 2. Consistent, calm typography scale (less bold/italic/color noise) */
+.card,
+.step-deck-card,
+.md-body,
+.checklist,
+.checklist li,
+.checklist span {
   font-size: 14.5px;
-  line-height: 1.62;
+  line-height: 1.65;
 }
-.md-body h2 { font-size: 18px; line-height: 1.35; margin: 14px 0 8px; }
-.md-body h3 { font-size: 15.5px; line-height: 1.35; margin: 12px 0 6px; }
-.md-body p, .md-body li { font-size: 14.5px; line-height: 1.6; }
+.card h2,
+.step-deck-card h2,
+.md-body h2 { font-size: 17.5px; line-height: 1.35; margin: 0 0 10px; }
+.card h3,
+.step-deck-card h3,
+.md-body h3 { font-size: 15px; line-height: 1.35; margin: 14px 0 6px; }
+.md-body p, .md-body li { font-size: 14.5px; line-height: 1.65; }
 .md-body ol, .md-body ul { padding-left: 20px; }
-.inline-hl { font-size: 0.94em; }
+.md-body em, .checklist em { font-style: normal; color: #4B5563; }
+.md-body strong, .checklist strong { font-weight: 700; color: #1F2937; }
+.md-body strong em, .md-body em strong, .checklist strong em, .checklist em strong {
+  font-style: normal;
+  font-weight: 700;
+  color: #1E3A8A;
+}
+body.dark-mode .md-body em, body.dark-mode .checklist em { color: #C7BEB0; }
+body.dark-mode .md-body strong, body.dark-mode .checklist strong { color: #F5EFE6; }
+body.dark-mode .md-body strong em, body.dark-mode .md-body em strong { color: #93C5FD; }
+.inline-hl { font-size: inherit; }
+.step-deck-badge { white-space: nowrap; flex-shrink: 0; }
 
 /* 3. Slim Home Hero & Collapsible Study Tools Drawer */
 .cozy-hero-slim {
@@ -2806,27 +2831,25 @@ body.dark-mode .grammar-acc { background: #24211E; border-color: #3E3933; }
 body.dark-mode .grammar-acc summary { color: #93C5FD; }
 body.dark-mode .grammar-acc[open] summary { background: #1E293B; border-color: #334155; }
 
-/* 6. Vocab Quick Word Map Chips */
+/* 6. Vocab Quick Word Map Chips — show ALL words at a glance, no hidden scroll */
 .vocab-map-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  max-height: 185px;
-  overflow-y: auto;
+  gap: 5px;
   padding-top: 2px;
 }
 .vocab-map-chips.hidden { display: none; }
 .vocab-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 9px;
+  gap: 3px;
+  padding: 3px 8px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: #FFFBF2;
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 11.8px;
+  font-weight: 600;
   cursor: pointer;
 }
 .vocab-chip span { color: var(--muted); font-size: 10.5px; }

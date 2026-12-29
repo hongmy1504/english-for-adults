@@ -74,16 +74,18 @@
 
     return `
       <div class="vp-groups-list">
-        ${shown.map((g) => `
+        ${shown.map((g, gi) => {
+          const setNum = (g.g && Number(g.g) > 0) ? Number(g.g) : (gi + 1);
+          return `
           <article class="vp-group-card">
             <div class="vp-group-head">
-              <span class="badge">${tr('Cụm', 'Set')} #${g.g}</span>
+              <span class="badge">${tr('Cụm', 'Set')} #${setNum}</span>
               <span class="vp-img-count">${(g.imgs || []).length} ${tr('hình', 'imgs')} · ${(g.notes || []).length} ${tr('ghi chú từ vựng', 'notes')}</span>
             </div>
             <div class="vp-img-grid ${catKey === 'signs' ? 'signs' : ''}">
               ${(g.imgs || []).map((src, ii) => `
-                <button type="button" class="vp-img-btn" data-zoom="${esc(src)}" data-zoom-cap="${esc(`${catKey.toUpperCase()} · Set #${g.g} (#${ii + 1})`)}">
-                  <img src="${esc(src)}" alt="${esc(catKey)} ${g.g}-${ii + 1}" loading="lazy">
+                <button type="button" class="vp-img-btn" data-zoom="${esc(src)}" data-zoom-cap="${esc(`${catKey.toUpperCase()} · Set #${setNum} (#${ii + 1})`)}">
+                  <img src="${esc(src)}" alt="${esc(catKey)} ${setNum}-${ii + 1}" loading="lazy">
                 </button>
               `).join('')}
             </div>
@@ -97,8 +99,8 @@
                   : `<div class="vp-note-chip plain"><span class="vi-only">💡 ${esc(n.vi)}</span></div>`
                 ).join('')}
               </div>` : ''}
-          </article>
-        `).join('')}
+          </article>`;
+        }).join('')}
       </div>
       ${remaining > 0 ? `
         <div class="vp-more-row">

@@ -1884,7 +1884,9 @@
       initGamesForUnit(found);
       renderUnitList();
       renderUnitWorkspace();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
     } catch (err) {
       main.innerHTML = `<div class="card card-orange"><h2>Could not load unit</h2><p>${esc(err.message)}</p></div>`;
     }
@@ -2056,7 +2058,9 @@
         currentTab = btn.dataset.tab;
         main.querySelectorAll('.unit-tab').forEach(b => b.classList.toggle('active', b === btn));
         renderActiveTab();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
       });
     });
 
@@ -2140,10 +2144,19 @@
         ` : ''}
       `
     });
+    function cleanShortTitle(raw, fallback) {
+      let s = String(raw || '').replace(/^\d+\.\d*\s*/, '').replace(/\*\*/g, '').replace(/`/g, '').trim();
+      if (!s) return fallback;
+      const noPar = s.replace(/\s*\([^)]*$/, '').trim();
+      if (noPar.length >= 12 && noPar.length <= 36) s = noPar;
+      if (s.length <= 36) return s;
+      const cut = s.slice(0, 35).replace(/\s+\S*$/, '').replace(/[\s(&/–—:-]+$/, '');
+      return (cut || s.slice(0, 34)) + '…';
+    }
     grammarChunks.forEach((ch, ci) => {
       const hTitle = ch.title || formatGrammarTitle(u.grammarHeading || 'Ngữ pháp trọng tâm');
       slides.push({
-        shortTitle: ch.title ? ch.title.replace(/^\d+\.\d*\s*/, '').slice(0, 32) : `Ngữ pháp ${ci + 1}`,
+        shortTitle: cleanShortTitle(ch.title, `Ngữ pháp ${ci + 1}`),
         tone: ci % 2 === 0 ? 'tone-purple' : 'tone-blue',
         rawText: (ch.title ? ch.title + '\n' : '') + (ch.md || ''),
         html: `
@@ -2370,7 +2383,9 @@
       currentTab = 'vocab';
       document.querySelectorAll('.unit-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'vocab'));
       renderActiveTab();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
     });
     panel.querySelectorAll('[data-jump-slide]').forEach(btn => btn.addEventListener('click', () => {
       const si = parseInt(btn.dataset.jumpSlide, 10);
