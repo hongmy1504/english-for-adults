@@ -95,6 +95,15 @@
   /* ================= International / Bilingual Mode & Free EN Dictionary ================= */
   function isEn() { return state.langMode === 'en'; }
   function tr(vi, en) { return isEn() ? en : vi; }
+  function bi(vi, en) {
+    return isEn() ? en : `${vi} <span class="bi-en">/ ${en}</span>`;
+  }
+  function biTxt(vi, en) {
+    return isEn() ? en : `${vi} / ${en}`;
+  }
+  function biTab(vi, en) {
+    return isEn() ? en : `<span class="bi-vi">${vi}</span><span class="bi-tab-en">${en}</span>`;
+  }
 
   const EN_DEF_CACHE = (() => {
     try { return JSON.parse(sessionStorage.getItem('efa_endef_cache_v1') || '{}'); } catch (_) { return {}; }
@@ -178,7 +187,7 @@
     }
   }
 
-  window.EFA_LANG = { isEn, tr, lookupEnglishDef, loadDefIntoBox, translateUrl, translateViToEnUrl };
+  window.EFA_LANG = { isEn, tr, bi, biTxt, biTab, lookupEnglishDef, loadDefIntoBox, translateUrl, translateViToEnUrl };
 
   function stripMd(str) {
     return String(str || '').replace(/\*\*/g, '').replace(/\*/g, '').trim();
@@ -1205,7 +1214,7 @@
       b.classList.remove('btn-orange');
       b.classList.add('btn-green');
     } else {
-      b.textContent = tr('👑 Nâng cấp PRO', '👑 Upgrade PRO');
+      b.innerHTML = bi('👑 Nâng cấp PRO', 'Upgrade');
       b.classList.remove('btn-green');
       b.classList.add('btn-orange');
     }
@@ -1217,10 +1226,10 @@
     document.documentElement.lang = en ? 'en' : 'vi';
     const lt = document.getElementById('langToggle');
     if (lt) {
-      lt.textContent = en ? '🇬🇧 EN' : '🇻🇳 VI';
+      lt.textContent = en ? '🇬🇧 EN' : '🇻🇳 VI/EN';
       lt.title = en
         ? 'English-Only Mode ON — click to show Vietnamese'
-        : 'Bật/tắt song ngữ Việt (VI / English Only)';
+        : 'Bật/tắt song ngữ Việt (VI/EN / English Only)';
     }
     const gs = document.getElementById('globalSearch');
     if (gs) {
@@ -1234,7 +1243,7 @@
       brandSmall.textContent = tr('140 Units · A1–C2 · 9,401 Từ', '140 Units · A1–C2 · 9,401 Words');
     }
     const pwaB = document.getElementById('pwaInstallBtn');
-    if (pwaB) pwaB.textContent = tr('📲 Cài App', '📲 Install App');
+    if (pwaB) pwaB.innerHTML = bi('📲 Cài App', 'Install');
     syncProBtn();
   }
 
@@ -1387,19 +1396,19 @@
         </div>
         <p class="cozy-tagline">${tr('Chọn cấp độ, chạm một thẻ bài — học nhẹ nhàng từng bước nhỏ mỗi ngày.', 'Pick your level, tap a unit card — learn step by step every day.')}</p>
         <div class="cozy-tools-row">
-          <button class="btn btn-primary" id="resumeBtn">▶ ${doneCount > 0 ? tr('Tiếp tục', 'Resume') : tr('Bắt đầu', 'Start')} Unit ${lastU.id}</button>
-          <button class="btn btn-orange" id="openSwipeBtn">${tr('👆 Quẹt 3 phút', '👆 3-Min Swipe')}${(window.EFA_STUDIO && window.EFA_STUDIO.getSrsStats().dueCount > 0) ? ` (${window.EFA_STUDIO.getSrsStats().dueCount})` : ''}</button>
-          <button class="btn" id="openAudioBtn">${tr('🎧 Nghe rảnh tay', '🎧 Audio Player')}</button>
-          <button class="btn btn-green" id="openPlacementBtn">${tr('🎯 Test trình độ', '🎯 Placement Test')}</button>
+          <button class="btn btn-primary" id="resumeBtn">▶ ${bi(doneCount > 0 ? 'Tiếp tục' : 'Bắt đầu', doneCount > 0 ? 'Resume' : 'Start')} Unit ${lastU.id}</button>
+          <button class="btn btn-orange" id="openSwipeBtn">👆 ${bi('Quẹt 3 phút', '3-Min Swipe')}${(window.EFA_STUDIO && window.EFA_STUDIO.getSrsStats().dueCount > 0) ? ` (${window.EFA_STUDIO.getSrsStats().dueCount})` : ''}</button>
+          <button class="btn" id="openAudioBtn">🎧 ${bi('Nghe rảnh tay', 'Audio')}</button>
+          <button class="btn btn-green" id="openPlacementBtn">🎯 ${bi('Test trình độ', 'Placement')}</button>
           ${state.streak > 0 ? `<span class="streak-pill">🔥 ${state.streak} ${tr('ngày', 'days')}</span>` : ''}
         </div>
         <div class="cozy-tools-row" style="margin-top:-4px;">
-          <button class="btn btn-sm" id="openIpaBtn">${tr('🗣️ 44 âm IPA', '🗣️ 44 IPA Sounds')}</button>
-          <button class="btn btn-sm" id="openGrammarRefBtn">${tr('⚡ 12 Thì &amp; Bất quy tắc', '⚡ 12 Tenses &amp; Verbs')}</button>
-          <button class="btn btn-sm" id="openStoriesBtn">${tr('📖 Truyện song ngữ', '📖 Short Stories')}</button>
-          <button class="btn btn-sm" id="openCheatsheetBtn">${tr('⚡ Tủ công sở 3s', '⚡ 3s Phrasebook')}</button>
-          <button class="btn btn-sm" id="openPitfallBtn">${tr('🩺 695 lỗi Vietlish', '🩺 695 Common Traps')}</button>
-          <button class="btn btn-sm" id="openCertBtn">${tr('🏆 Chứng nhận', '🏆 Certificates')}</button>
+          <button class="btn btn-sm" id="openIpaBtn">🗣️ ${bi('44 âm IPA', 'IPA')}</button>
+          <button class="btn btn-sm" id="openGrammarRefBtn">⚡ ${bi('12 Thì &amp; Bất quy tắc', 'Tenses &amp; Verbs')}</button>
+          <button class="btn btn-sm" id="openStoriesBtn">📖 ${bi('Truyện song ngữ', 'Stories')}</button>
+          <button class="btn btn-sm" id="openCheatsheetBtn">⚡ ${bi('Tủ công sở 3s', 'Phrasebook')}</button>
+          <button class="btn btn-sm" id="openPitfallBtn">🩺 ${bi('695 lỗi Vietlish', 'Traps')}</button>
+          <button class="btn btn-sm" id="openCertBtn">🏆 ${bi('Chứng nhận', 'Certs')}</button>
         </div>
         <div class="cozy-mini-stats">
           <span class="mini-stat-pill">${tr('Đã xong', 'Done')} <strong>${doneCount}/${CATALOG.totalUnits}</strong> ${tr('bài', 'units')} (${pct}%)</span>
@@ -1412,14 +1421,14 @@
                 ? `🎁 <strong>${(window.EFA_CONFIG.FREE_UNITS || []).length} free units</strong> · Unlock all 140 units + 12 PDFs from <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ/yr</strong> or <strong>${Number(window.EFA_CONFIG.LIFETIME_PRICE_VND || 499000).toLocaleString('vi-VN')}đ lifetime</strong>`
                 : `🎁 <strong>${(window.EFA_CONFIG.FREE_UNITS || []).length} bài học thử miễn phí</strong> · Mở khóa trọn bộ 140 bài + 12 PDF chỉ từ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ/năm</strong> hoặc <strong>${Number(window.EFA_CONFIG.LIFETIME_PRICE_VND || 499000).toLocaleString('vi-VN')}đ trọn đời</strong>`
               }</span>
-              <button type="button" class="btn btn-sm btn-orange" id="heroUpgradeBtn">${tr('👑 Mở khóa PRO', '👑 Unlock PRO')}</button>
+              <button type="button" class="btn btn-sm btn-orange" id="heroUpgradeBtn">👑 ${bi('Mở khóa PRO', 'Unlock PRO')}</button>
             </div>
           </div>
         ` : (window.EFA_CONFIG && window.EFA_CONFIG.PDF_BUNDLE_URL ? `
           <div>
             <div class="cozy-sale-pill">
               <span>${tr('👑 <strong>Tài khoản PRO đang hoạt động!</strong> Trọn bộ 140 bài &amp; 12 cuốn PDF đã mở sẵn.', '👑 <strong>PRO Active!</strong> All 140 units &amp; 12 PDFs are unlocked.')}</span>
-              <a href="${esc(window.EFA_CONFIG.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-sm btn-green">${tr('📥 Tải 12 Sách PDF', '📥 Download 12 PDFs')}</a>
+              <a href="${esc(window.EFA_CONFIG.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-sm btn-green">📥 ${bi('Tải 12 PDF', '12 PDFs')}</a>
             </div>
           </div>
         ` : '')}
@@ -1441,10 +1450,10 @@
         </div>
         <div class="cute-filter-row">
           ${[
-            ['all', tr('Tất cả', 'All')],
-            ['free', tr('🎁 Miễn phí', '🎁 Free')],
-            ['fav', tr('❤️ Yêu thích', '❤️ Favorites')],
-            ['done', tr('✓ Đã xong', '✓ Done')]
+            ['all', bi('Tất cả', 'All')],
+            ['free', bi('🎁 Miễn phí', 'Free')],
+            ['fav', bi('❤️ Yêu thích', 'Favs')],
+            ['done', bi('✓ Đã xong', 'Done')]
           ].map(([k, lbl]) => `<button type="button" class="cute-filter-btn ${homeFilter === k ? 'active' : ''}" data-hfilter="${k}">${lbl}</button>`).join('')}
         </div>
       </div>
@@ -1646,10 +1655,10 @@
             <p style="margin:0;color:var(--muted);font-size:13.5px;">${tr('Đánh giá cân bằng cả <strong>3 trụ cột</strong>: <strong>Ngữ pháp · Từ vựng · Tiếng Anh giao tiếp thông dụng</strong> (có loa nghe câu hội thoại).', 'Balanced assessment across <strong>3 pillars</strong>: <strong>Grammar · Vocabulary · Everyday Spoken English</strong> (with audio prompts).')}</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm ${activeMode === 'standard' ? 'btn-primary' : ''}" id="ptStdBtn">${tr('Test Chuẩn (36 câu · ~10p)', 'Standard (36 Qs · ~10m)')}</button>
-            <button type="button" class="btn btn-sm ${activeMode === 'deep' ? 'btn-primary' : ''}" id="ptDeepBtn">${tr('Chuyên sâu (60 câu · ~18p)', 'Deep (60 Qs · ~18m)')}</button>
-            <button type="button" class="btn btn-sm ${activeMode === 'full' ? 'btn-primary' : ''}" id="ptFullBtn">${tr('Toàn diện (120 câu · ~35p)', 'Full (120 Qs · ~35m)')}</button>
-            <button type="button" class="btn btn-sm" id="ptBackBtn">${tr('← Trang chủ', '← Home')}</button>
+            <button type="button" class="btn btn-sm ${activeMode === 'standard' ? 'btn-primary' : ''}" id="ptStdBtn">${bi('Test Chuẩn (36)', 'Standard (36)')}</button>
+            <button type="button" class="btn btn-sm ${activeMode === 'deep' ? 'btn-primary' : ''}" id="ptDeepBtn">${bi('Chuyên sâu (60)', 'Deep (60)')}</button>
+            <button type="button" class="btn btn-sm ${activeMode === 'full' ? 'btn-primary' : ''}" id="ptFullBtn">${bi('Toàn diện (120)', 'Full (120)')}</button>
+            <button type="button" class="btn btn-sm" id="ptBackBtn">${bi('← Trang chủ', 'Home')}</button>
           </div>
         </div>
       </div>
@@ -1677,7 +1686,7 @@
       </div>
       <div class="card" style="text-align:center;">
         <div id="ptCountLbl" style="font-size:13.5px;color:var(--muted);margin-bottom:10px;font-weight:600;">${tr('Đã chọn:', 'Answered:')} 0 / ${picked.length} ${tr('câu', 'Qs')}</div>
-        <button type="button" class="btn btn-green" id="ptSubmitBtn">${tr('✅ Nộp bài &amp; Xem bản đồ 3 kỹ năng', '✅ Submit &amp; View 3-Skill Map')}</button>
+        <button type="button" class="btn btn-green" id="ptSubmitBtn">${bi('✅ Nộp bài &amp; Xem kết quả', 'Submit &amp; Results')}</button>
       </div>
     `;
 
@@ -1781,10 +1790,10 @@
             }).join('')}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn btn-primary" id="ptStartRecBtn">▶ ${tr('Bắt đầu học tại', 'Start at')} Unit ${rec.u}</button>
+            <button type="button" class="btn btn-primary" id="ptStartRecBtn">▶ ${bi('Bắt đầu', 'Start')} Unit ${rec.u}</button>
             <input type="text" id="ptNameInp" class="vocab-search" style="max-width:210px;padding:7px 10px;" placeholder="${tr('Tên bạn (in lên thẻ)...', 'Your name for card...')}" value="${esc(localStorage.getItem('efa_learner_name') || '')}">
-            <button type="button" class="btn btn-green" id="ptDlCardBtn">${tr('📸 Tải thẻ kết quả (PNG)', '📸 Download Result Card (PNG)')}</button>
-            ${(window.EFA_PRO && !window.EFA_PRO.isProUnlocked()) ? `<button type="button" class="btn btn-orange" id="ptProBtn">${tr('👑 Mở khóa 140 bài', '👑 Unlock 140 Units')}</button>` : ''}
+            <button type="button" class="btn btn-green" id="ptDlCardBtn">📸 ${bi('Tải thẻ kết quả (PNG)', 'Result Card PNG')}</button>
+            ${(window.EFA_PRO && !window.EFA_PRO.isProUnlocked()) ? `<button type="button" class="btn btn-orange" id="ptProBtn">👑 ${bi('Mở khóa 140 bài', 'Unlock All')}</button>` : ''}
           </div>
         </section>
       `;
@@ -1829,10 +1838,10 @@
             <h2 style="margin:0 0 4px;">🩺 Sửa lỗi người Việt hay mắc (${allPf.length} bẫy A1–C2)</h2>
             <p style="margin:0;color:var(--muted);font-size:13.5px;">Mỗi lượt luyện 10 cặp <strong>Câu sai ↔ Câu đúng</strong> rút trực tiếp từ giáo trình — nhanh, thực tế, không lan man.</p>
           </div>
-          <button type="button" class="btn btn-sm" id="pfBackBtn">← Trang chủ</button>
+          <button type="button" class="btn btn-sm" id="pfBackBtn">${bi('← Trang chủ', 'Home')}</button>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;">
-          ${[['all', 'Tất cả'], ['1', 'A1'], ['2', 'A2'], ['3', 'B1'], ['4', 'B2'], ['5', 'C1'], ['6', 'C2']].map(([k, lbl]) =>
+          ${[['all', bi('Tất cả', 'All')], ['1', 'A1'], ['2', 'A2'], ['3', 'B1'], ['4', 'B2'], ['5', 'C1'], ['6', 'C2']].map(([k, lbl]) =>
             `<button type="button" class="pill-btn ${String(stageFilter) === k ? 'active' : ''}" data-pfs="${k}">${lbl}</button>`
           ).join('')}
         </div>
@@ -1858,7 +1867,7 @@
         }).join('')}
       </div>
       <div class="card" style="text-align:center;">
-        <button type="button" class="btn btn-primary" id="pfNextSetBtn">🔄 Lượt mới (10 bẫy khác)</button>
+        <button type="button" class="btn btn-primary" id="pfNextSetBtn">${bi('🔄 Lượt mới (10 bẫy khác)', 'Next 10 Traps')}</button>
       </div>
     `;
 
@@ -1888,8 +1897,8 @@
         fb.innerHTML = `<div class="feedback-box ${isOk ? 'ok' : 'err'}" style="margin-top:8px;">
           ${isOk ? 'Chuẩn xác!' : 'Chưa đúng — xem câu chuẩn màu xanh nhé.'} ${inlineMd(s.item.reason)}
           <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="tts-btn" data-speak="${esc(s.item.right)}">🔊 Nghe câu chuẩn</button>
-            <button type="button" class="btn btn-sm" data-goto="${s.item.unitId}">→ Học lại Unit ${s.item.unitId}</button>
+            <button type="button" class="tts-btn" data-speak="${esc(s.item.right)}">🔊 ${bi('Nghe câu chuẩn', 'Listen')}</button>
+            <button type="button" class="btn btn-sm" data-goto="${s.item.unitId}">→ ${bi('Học lại', 'Review')} Unit ${s.item.unitId}</button>
           </div>
         </div>`;
         fb.querySelector('[data-speak]').addEventListener('click', (e) => speakFi(e.currentTarget.dataset.speak, e.currentTarget));
@@ -2045,12 +2054,12 @@
             <span class="badge badge-green">${totalW} ${tr('từ vựng', 'words')}</span>
           </div>
           <div class="unit-nav-btns">
-            <button type="button" class="btn btn-sm" id="unitHomeBtn" title="${tr('Quay về Trang chủ', 'Back to Home')}">${tr('← Trang chủ', '← Home')}</button>
-            <button type="button" class="btn btn-sm" id="unitAudioBtn" title="${tr('Nghe rảnh tay toàn bộ từ vựng bài này', 'Hands-free audio for this unit')}">${tr('🎧 Nghe rảnh tay', '🎧 Audio')}</button>
-            <button type="button" class="btn btn-sm" id="prevUnitBtn" ${u.id <= 1 ? 'disabled' : ''}>${tr('← Bài trước', '← Prev')}</button>
-            <button type="button" class="btn btn-sm" id="nextUnitBtn" ${u.id >= CATALOG.totalUnits ? 'disabled' : ''}>${tr('Bài sau →', 'Next →')}</button>
+            <button type="button" class="btn btn-sm" id="unitHomeBtn" title="${tr('Quay về Trang chủ', 'Back to Home')}">${bi('← Trang chủ', 'Home')}</button>
+            <button type="button" class="btn btn-sm" id="unitAudioBtn" title="${tr('Nghe rảnh tay toàn bộ từ vựng bài này', 'Hands-free audio for this unit')}">${bi('🎧 Nghe', 'Audio')}</button>
+            <button type="button" class="btn btn-sm" id="prevUnitBtn" ${u.id <= 1 ? 'disabled' : ''}>${bi('← Bài trước', 'Prev')}</button>
+            <button type="button" class="btn btn-sm" id="nextUnitBtn" ${u.id >= CATALOG.totalUnits ? 'disabled' : ''}>${bi('Bài sau →', 'Next →')}</button>
             <button type="button" class="btn btn-sm ${done ? 'btn-green' : 'btn-primary'}" id="toggleCompleteBtn">
-              ${done ? tr('✓ Đã hoàn thành', '✓ Completed') : tr('Đánh dấu hoàn thành', 'Mark Complete')}
+              ${done ? bi('✓ Đã xong', 'Completed') : bi('Đánh dấu xong', 'Mark Complete')}
             </button>
           </div>
         </div>
@@ -2063,11 +2072,11 @@
       </header>
 
       <nav class="unit-tabs" role="tablist">
-        <button type="button" class="unit-tab ${currentTab === 'learn' ? 'active' : ''}" data-tab="learn"><span class="tab-ico">📖</span><span class="tab-lbl">${tr('Học bài', 'Learn')}</span></button>
-        <button type="button" class="unit-tab ${currentTab === 'vocab' ? 'active' : ''}" data-tab="vocab"><span class="tab-ico">🗂️</span><span class="tab-lbl">${tr('Từ vựng', 'Vocab')} (${totalW})</span></button>
-        <button type="button" class="unit-tab ${currentTab === 'games' ? 'active' : ''}" data-tab="games"><span class="tab-ico">⚡</span><span class="tab-lbl">${tr('Ôn tập', 'Practice')}</span></button>
-        <button type="button" class="unit-tab ${currentTab === 'dialogue' ? 'active' : ''}" data-tab="dialogue"><span class="tab-ico">🎧</span><span class="tab-lbl">${tr('Nghe &amp; Đọc', 'Listen &amp; Read')}</span></button>
-        <button type="button" class="unit-tab ${currentTab === 'exercises' ? 'active' : ''}" data-tab="exercises"><span class="tab-ico">✍️</span><span class="tab-lbl">${tr('Bài tập', 'Exercises')}</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'learn' ? 'active' : ''}" data-tab="learn"><span class="tab-ico">📖</span><span class="tab-lbl">${biTab('Học bài', 'Learn')}</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'vocab' ? 'active' : ''}" data-tab="vocab"><span class="tab-ico">🗂️</span><span class="tab-lbl">${biTab(`Từ vựng (${totalW})`, `Vocab (${totalW})`)}</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'games' ? 'active' : ''}" data-tab="games"><span class="tab-ico">⚡</span><span class="tab-lbl">${biTab('Ôn tập', 'Practice')}</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'dialogue' ? 'active' : ''}" data-tab="dialogue"><span class="tab-ico">🎧</span><span class="tab-lbl">${biTab('Nghe &amp; Đọc', 'Listen &amp; Read')}</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'exercises' ? 'active' : ''}" data-tab="exercises"><span class="tab-ico">✍️</span><span class="tab-lbl">${biTab('Bài tập', 'Exercises')}</span></button>
       </nav>
 
       <div id="tabPanel"></div>
@@ -2158,11 +2167,11 @@
         ${p.tag ? `<div class="pattern-tag">${esc(p.tag)}</div>` : ''}
         <div class="pattern-row">
           <span class="pattern-fi"><strong>${tr('Chuẩn:', 'Standard:')}</strong> ${inlineMd(p.kirjakieli)}</span>
-          <button type="button" class="tts-btn" data-speak="${esc(p.kirjakieli)}">${tr('🔊 Nghe', '🔊 Listen')}</button>
+          <button type="button" class="tts-btn" data-speak="${esc(p.kirjakieli)}">${bi('🔊 Nghe', 'Listen')}</button>
         </div>
         <div class="pattern-row">
           <span class="pattern-puhe"><strong>${tr('Tự nhiên:', 'Natural:')}</strong> ${inlineMd(p.puhekieli)}</span>
-          <button type="button" class="tts-btn" data-speak="${esc(p.puhekieli)}">${tr('🔊 Tự nhiên', '🔊 Natural')}</button>
+          <button type="button" class="tts-btn" data-speak="${esc(p.puhekieli)}">${bi('🔊 Tự nhiên', 'Natural')}</button>
         </div>
         <div class="pattern-en">🇻🇳 ${inlineMd(p.english)}</div>
       </div>
@@ -2259,7 +2268,7 @@
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               ${s.rawText ? `<a class="en-tool-btn en-only-el" href="${esc(translateViToEnUrl(s.rawText))}" target="_blank" rel="noopener">🌐 Translate Slide</a>` : ''}
-              <button type="button" class="btn btn-sm" id="toggleLearnModeBtn">${tr('📄 Xem cả trang', '📄 Full Page')}</button>
+              <button type="button" class="btn btn-sm" id="toggleLearnModeBtn">${bi('📄 Xem cả trang', 'Full Page')}</button>
             </div>
           </div>
           <section class="step-deck-card ${s.tone}">
@@ -2271,8 +2280,8 @@
               ${slides.map((_, i) => `<button type="button" class="step-dot ${i === learnCardIdx ? 'active' : ''}" data-ldot="${i}" title="${tr('Bước', 'Step')} ${i + 1}"></button>`).join('')}
             </div>
             ${isLast
-              ? `<button type="button" class="btn btn-primary" id="goVocabTabBtn">${tr('🗂️ Học Từ vựng →', '🗂️ Study Vocab →')}</button>`
-              : `<button type="button" class="btn btn-primary" id="learnNextBtn">${tr('Tiếp theo ›', 'Next ›')}</button>`
+              ? `<button type="button" class="btn btn-primary" id="goVocabTabBtn">${bi('🗂️ Học Từ vựng →', 'Vocab →')}</button>`
+              : `<button type="button" class="btn btn-primary" id="learnNextBtn">${bi('Tiếp theo ›', 'Next ›')}</button>`
             }
           </div>
         </div>
@@ -2281,7 +2290,7 @@
       panel.innerHTML = `
         ${enNoteHtml}
         <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
-          <button type="button" class="btn btn-sm btn-primary" id="toggleLearnModeBtn">${tr('🃏 Học từng thẻ (nhẹ mắt)', '🃏 Step Cards')}</button>
+          <button type="button" class="btn btn-sm btn-primary" id="toggleLearnModeBtn">${bi('🃏 Học từng thẻ', 'Step Cards')}</button>
         </div>
         <section class="card card-blue">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
@@ -2354,10 +2363,10 @@
     const wBtn = document.getElementById('toggleWarmupAnsBtn');
     const wBox = document.getElementById('warmupAnsBox');
     if (wBtn && wBox) {
-      wBtn.textContent = tr('Xem đáp án Khởi động', 'Show Warm-Up Key');
+      wBtn.innerHTML = bi('Xem đáp án', 'Show Key');
       wBtn.addEventListener('click', () => {
         const hidden = wBox.classList.toggle('hidden');
-        wBtn.textContent = hidden ? tr('Xem đáp án Khởi động', 'Show Warm-Up Key') : tr('Ẩn đáp án Khởi động', 'Hide Warm-Up Key');
+        wBtn.innerHTML = hidden ? bi('Xem đáp án', 'Show Key') : bi('Ẩn đáp án', 'Hide Key');
       });
     }
 
@@ -2398,16 +2407,16 @@
       <div class="vocab-toolbar">
         <div class="filter-pills">
           ${[
-            ['all', `${tr('Tất cả', 'All')} (${all.length})`],
-            ['core', `${tr('Cốt lõi', 'Core')} (${(u.coreVocab || []).filter(x => x.cat === 'core').length})`],
-            ['collocation', `${tr('Cụm từ', 'Phrases')} (${(u.coreVocab || []).filter(x => x.cat === 'collocation').length})`],
-            ['puhekieli', `${tr('Tự nhiên', 'Natural')} (${(u.coreVocab || []).filter(x => x.cat === 'puhekieli').length})`],
-            ['glossary', `${tr('Mở rộng', 'Glossary')} (${(u.glossary || []).length})`],
-            ['unmastered', tr('Chưa thuộc', 'To Learn')]
+            ['all', `${bi('Tất cả', 'All')} (${all.length})`],
+            ['core', `${bi('Cốt lõi', 'Core')} (${(u.coreVocab || []).filter(x => x.cat === 'core').length})`],
+            ['collocation', `${bi('Cụm từ', 'Phrases')} (${(u.coreVocab || []).filter(x => x.cat === 'collocation').length})`],
+            ['puhekieli', `${bi('Tự nhiên', 'Natural')} (${(u.coreVocab || []).filter(x => x.cat === 'puhekieli').length})`],
+            ['glossary', `${bi('Mở rộng', 'Glossary')} (${(u.glossary || []).length})`],
+            ['unmastered', bi('Chưa thuộc', 'To Learn')]
           ].map(([k, lbl]) => `<button type="button" class="pill-btn ${vocabCatFilter === k ? 'active' : ''}" data-cat="${k}">${lbl}</button>`).join('')}
         </div>
         <input type="search" class="vocab-search" id="vocabSearchInput" placeholder="${tr('Lọc từ trong bài này...', 'Filter words in this unit...')}" value="${esc(vocabQuery)}">
-        <button type="button" class="btn btn-sm" id="toggleVocabCompactBtn">${vocabCompactMode ? tr('💬 Hiện tất cả ví dụ', '💬 Show All Examples') : tr('✨ Thu gọn cho nhẹ mắt', '✨ Compact View')}</button>
+        <button type="button" class="btn btn-sm" id="toggleVocabCompactBtn">${vocabCompactMode ? bi('💬 Hiện ví dụ', 'Show Examples') : bi('✨ Thu gọn', 'Compact')}</button>
       </div>
 
       ${filtered.length === 0
@@ -2437,7 +2446,7 @@
                   </div>
                   <div class="en-def-box hidden" id="edef_${item.n}"></div>
                   ${item.example ? `
-                    ${vocabCompactMode ? `<button type="button" class="vocab-example-toggle" data-ex-toggle="${item.n}">${tr('💬 Xem ví dụ', '💬 Example')}</button>` : ''}
+                    ${vocabCompactMode ? `<button type="button" class="vocab-example-toggle" data-ex-toggle="${item.n}">${bi('💬 Xem ví dụ', 'Example')}</button>` : ''}
                     <div class="vocab-example-box ${vocabCompactMode ? 'collapsed' : ''}" id="vex_${item.n}">
                       <div class="vocab-ex-fi">${inlineMd(item.example)}</div>
                       ${item.sentenceEn ? `<div class="vocab-ex-en">${inlineMd(item.sentenceEn)}</div>` : ''}
@@ -2445,12 +2454,12 @@
                   ` : ''}
                   <div class="vocab-actions">
                     <div class="vocab-btns">
-                      <button type="button" class="tts-btn" data-speak="${esc(item.word)}">${tr('🔊 Từ', '🔊 Word')}</button>
-                      ${item.example ? `<button type="button" class="tts-btn" data-speak="${esc(item.example)}">${tr('🔊 Câu', '🔊 Sentence')}</button>` : ''}
+                      <button type="button" class="tts-btn" data-speak="${esc(item.word)}">${bi('🔊 Từ', 'Word')}</button>
+                      ${item.example ? `<button type="button" class="tts-btn" data-speak="${esc(item.example)}">${bi('🔊 Câu', 'Sentence')}</button>` : ''}
                     </div>
                     <label class="master-check">
                       <input type="checkbox" data-master="${mk}" ${mastered ? 'checked' : ''}>
-                      <span>${mastered ? tr('Đã thuộc', 'Mastered') : tr('Chưa thuộc', 'Learn')}</span>
+                      <span>${mastered ? bi('Đã thuộc', 'Mastered') : bi('Chưa thuộc', 'Learn')}</span>
                     </label>
                   </div>
                 </article>
@@ -2490,7 +2499,7 @@
         const box = document.getElementById(`vex_${btn.dataset.exToggle}`);
         if (!box) return;
         const hidden = box.classList.toggle('collapsed');
-        btn.textContent = hidden ? tr('💬 Xem ví dụ', '💬 Example') : tr('Ẩn ví dụ', 'Hide Example');
+        btn.innerHTML = hidden ? bi('💬 Xem ví dụ', 'Example') : bi('Ẩn ví dụ', 'Hide');
       });
     });
 
@@ -2525,7 +2534,7 @@
         saveState();
         const card = cb.closest('.vocab-card');
         if (card) card.classList.toggle('mastered', cb.checked);
-        cb.nextElementSibling.textContent = cb.checked ? tr('Đã thuộc', 'Mastered') : tr('Chưa thuộc', 'Learn');
+        cb.nextElementSibling.innerHTML = cb.checked ? bi('Đã thuộc', 'Mastered') : bi('Chưa thuộc', 'Learn');
         // Update header bar & sidebar silently
         const totalW = (u.coreVocab.length + u.glossary.length) || 90;
         const m = getMasteredCountForUnit(u.id, totalW);
@@ -2543,10 +2552,10 @@
   function renderGamesTab(panel, u) {
     panel.innerHTML = `
       <div class="game-modes">
-        <button type="button" class="game-mode-btn ${currentGame === 'flashcards' ? 'active' : ''}" data-game="flashcards">${tr('🃏 Thẻ từ Flashcards', '🃏 Flashcards')}</button>
-        <button type="button" class="game-mode-btn ${currentGame === 'quiz' ? 'active' : ''}" data-game="quiz">${tr('🎧 Trắc nghiệm Nghe &amp; Nghĩa', '🎧 Listening Quiz')}</button>
-        <button type="button" class="game-mode-btn ${currentGame === 'builder' ? 'active' : ''}" data-game="builder">${tr('🧩 Ghép câu', '🧩 Sentence Builder')}</button>
-        <button type="button" class="game-mode-btn ${currentGame === 'cloze' ? 'active' : ''}" data-game="cloze">${tr('⌨️ Điền từ vào chỗ trống', '⌨️ Fill-in-the-Blank')}</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'flashcards' ? 'active' : ''}" data-game="flashcards">${bi('🃏 Thẻ từ', 'Flashcards')}</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'quiz' ? 'active' : ''}" data-game="quiz">${bi('🎧 Trắc nghiệm', 'Quiz')}</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'builder' ? 'active' : ''}" data-game="builder">${bi('🧩 Ghép câu', 'Builder')}</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'cloze' ? 'active' : ''}" data-game="cloze">${bi('⌨️ Điền từ', 'Fill-in')}</button>
       </div>
       <div id="gameStage" class="card"></div>
     `;
@@ -2597,7 +2606,7 @@
             ? (showFiFirst
                 ? `<div class="fc-word">${esc(card.word)}</div>
                    ${card.stems ? `<div class="fc-stems">${esc(card.stems)}</div>` : ''}
-                   <button type="button" class="tts-btn" id="fcSpeakFront">🔊 Listen</button>
+                   <button type="button" class="tts-btn" id="fcSpeakFront">${bi('🔊 Nghe', 'Listen')}</button>
                    <div class="fc-hint">${enMode ? 'Click card for English definition &amp; example' : 'Click card to reveal meaning &amp; example'}</div>`
                 : `<div class="fc-meaning">${esc(card.meaning)}</div>
                    ${card.sentenceEn ? `<div class="fc-example-en">${inlineMd(card.sentenceEn)}</div>` : ''}
@@ -2610,17 +2619,17 @@
                ${card.example ? `<div class="fc-example">${inlineMd(card.example)}</div>` : ''}
                ${(!enMode && card.sentenceEn) ? `<div class="fc-example-en">${inlineMd(card.sentenceEn)}</div>` : ''}
                <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-                 <button type="button" class="tts-btn" id="fcSpeakWord">🔊 Word</button>
-                 ${card.example ? `<button type="button" class="tts-btn" id="fcSpeakSent">🔊 Sentence</button>` : ''}
+                 <button type="button" class="tts-btn" id="fcSpeakWord">${bi('🔊 Từ', 'Word')}</button>
+                 ${card.example ? `<button type="button" class="tts-btn" id="fcSpeakSent">${bi('🔊 Câu', 'Sentence')}</button>` : ''}
                  ${enMode ? `<a class="en-tool-btn" id="fcTransLink" href="${esc(translateUrl(card.word + (card.example ? ' — ' + card.example : '')))}" target="_blank" rel="noopener">🌐 Translate</a>` : ''}
                </div>`
           }
         </div>
 
         <div class="fc-actions">
-          <button type="button" class="btn btn-orange" id="fcAgainBtn">🔁 Practice Again</button>
-          <button type="button" class="btn" id="fcFlipBtn">${fcState.flipped ? 'Show Front' : 'Flip Card'}</button>
-          <button type="button" class="btn btn-green" id="fcGotItBtn">✓ Got It (Mastered)</button>
+          <button type="button" class="btn btn-orange" id="fcAgainBtn">${bi('🔁 Ôn lại', 'Again')}</button>
+          <button type="button" class="btn" id="fcFlipBtn">${fcState.flipped ? bi('Mặt trước', 'Front') : bi('Lật thẻ', 'Flip')}</button>
+          <button type="button" class="btn btn-green" id="fcGotItBtn">${bi('✓ Đã thuộc', 'Got It')}</button>
         </div>
       </div>
     `;
@@ -2697,7 +2706,7 @@
           <div style="font-size:48px;margin-bottom:8px;">🎉</div>
           <h2 style="margin:0 0 8px;color:var(--blue-deep);">Quiz Complete!</h2>
           <p style="font-size:18px;margin:0 0 18px;">Score: <strong style="color:var(--green);">${quizState.score} / ${quizState.pool.length}</strong></p>
-          <button type="button" class="btn btn-primary" id="quizRestartBtn">Play Another Round</button>
+          <button type="button" class="btn btn-primary" id="quizRestartBtn">${bi('Chơi lại', 'Play Again')}</button>
         </div>
       `;
       document.getElementById('quizRestartBtn').addEventListener('click', () => {
@@ -2732,11 +2741,11 @@
           ${renderPicTile(item, true)}
           ${enMode
             ? `<div style="font-size:15px;font-weight:700;color:var(--blue-deep);margin:8px 0;">Listen and choose the matching English word!</div>
-               <button type="button" class="tts-btn" id="quizPlayBtn">🔊 Play Pronunciation</button>`
+               <button type="button" class="tts-btn" id="quizPlayBtn">${bi('🔊 Nghe phát âm', 'Play Audio')}</button>`
             : (quizState.mode === 'listen'
                 ? `<div style="font-size:24px;font-weight:700;color:var(--blue-deep);margin:6px 0;">${esc(item.word)}</div>
                    ${item.stems ? `<div style="font-size:13px;color:var(--muted);margin-bottom:8px;">${esc(item.stems)}</div>` : ''}
-                   <button type="button" class="tts-btn" id="quizPlayBtn">🔊 Play Pronunciation</button>`
+                   <button type="button" class="tts-btn" id="quizPlayBtn">${bi('🔊 Nghe phát âm', 'Play Audio')}</button>`
                 : `<div style="font-size:21px;font-weight:700;color:var(--green);margin:6px 0;">${esc(item.meaning)}</div>
                    <div style="font-size:13px;color:var(--muted);">Choose the matching English word</div>`)
           }
@@ -2796,7 +2805,7 @@
         speakFi(item.word);
         const nb = document.getElementById('quizNextBtn');
         nb.classList.remove('hidden');
-        nb.textContent = quizState.idx + 1 >= quizState.pool.length ? 'See Score →' : 'Next Question →';
+        nb.innerHTML = quizState.idx + 1 >= quizState.pool.length ? bi('Xem điểm →', 'Score →') : bi('Câu tiếp →', 'Next →');
       });
     });
 
@@ -2829,7 +2838,7 @@
         <div class="quiz-prompt" style="text-align:left;">
           <div style="font-size:12px;font-weight:700;color:var(--blue);text-transform:uppercase;">${isEn() ? 'Listen to the audio hint and arrange the English words in order:' : 'Build this sentence in English:'}</div>
           ${isEn() ? '' : `<div style="font-size:18px;font-weight:700;color:var(--ink);margin:6px 0;">${esc(item.en)}</div>`}
-          <button type="button" class="tts-btn" id="builderHintAudio" style="margin-top:6px;">🔊 Audio Hint</button>
+          <button type="button" class="tts-btn" id="builderHintAudio" style="margin-top:6px;">${bi('🔊 Nghe gợi ý', 'Audio Hint')}</button>
         </div>
 
         <div class="builder-zone" id="builderZone">
@@ -2845,10 +2854,10 @@
         <div id="builderFeedback"></div>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" id="builderCheckBtn">Check Sentence</button>
-          <button type="button" class="btn" id="builderClearBtn">Clear</button>
-          <button type="button" class="btn btn-orange" id="builderRevealBtn">Reveal</button>
-          <button type="button" class="btn btn-green" id="builderNextBtn" style="margin-left:auto;">Next Sentence →</button>
+          <button type="button" class="btn btn-primary" id="builderCheckBtn">${bi('Kiểm tra', 'Check')}</button>
+          <button type="button" class="btn" id="builderClearBtn">${bi('Xóa', 'Clear')}</button>
+          <button type="button" class="btn btn-orange" id="builderRevealBtn">${bi('Xem đáp án', 'Reveal')}</button>
+          <button type="button" class="btn btn-green" id="builderNextBtn" style="margin-left:auto;">${bi('Câu tiếp →', 'Next →')}</button>
         </div>
       </div>
     `;
@@ -2914,16 +2923,16 @@
                ${item.sentenceEn ? `<div style="font-size:13px;color:var(--muted);margin-top:4px;">${inlineMd(item.sentenceEn)}</div>` : ''}`
           }
           <div style="margin-top:10px;">
-            <button type="button" class="tts-btn" id="clozeAudioBtn">🔊 Listen to Sentence</button>
+            <button type="button" class="tts-btn" id="clozeAudioBtn">${bi('🔊 Nghe câu', 'Listen')}</button>
           </div>
         </div>
 
         <input type="text" id="clozeInput" class="cloze-input" placeholder="${tr('Gõ từ tiếng Anh còn thiếu...', 'Type the missing English word...')}" autocomplete="off">
         <div id="clozeFeedback"></div>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
-          <button type="button" class="btn btn-primary" id="clozeCheckBtn">Check</button>
-          <button type="button" class="btn btn-orange" id="clozeRevealBtn">Reveal Answer</button>
-          <button type="button" class="btn btn-green" id="clozeNextBtn">Next →</button>
+          <button type="button" class="btn btn-primary" id="clozeCheckBtn">${bi('Kiểm tra', 'Check')}</button>
+          <button type="button" class="btn btn-orange" id="clozeRevealBtn">${bi('Xem đáp án', 'Reveal')}</button>
+          <button type="button" class="btn btn-green" id="clozeNextBtn">${bi('Tiếp →', 'Next →')}</button>
         </div>
       </div>
     `;
@@ -2983,8 +2992,8 @@
               <option value="all">${tr('🎭 Nghe cả 2 vai', '🎭 Listen to Both')}</option>
               ${speakers.map(sp => `<option value="${esc(sp)}">${tr('🎭 Tôi đóng vai', '🎭 I play')} ${esc(sp)}</option>`).join('')}
             </select>
-            <button type="button" class="btn btn-sm btn-primary" id="playFullDialogueBtn">${tr('▶ Nghe hội thoại', '▶ Play Dialogue')}</button>
-            <button type="button" class="btn btn-sm btn-orange hidden" id="stopDialogueBtn">${tr('⏹ Dừng', '⏹ Stop')}</button>
+            <button type="button" class="btn btn-sm btn-primary" id="playFullDialogueBtn">${bi('▶ Nghe hội thoại', 'Play')}</button>
+            <button type="button" class="btn btn-sm btn-orange hidden" id="stopDialogueBtn">${bi('⏹ Dừng', 'Stop')}</button>
             <span class="shadow-checks">${tr('Đọc đuổi:', 'Shadow:')}
               ${[0, 1, 2].map(i => `<label><input type="checkbox" data-shadow="${dShadowKey}" data-si="${i}" ${dChecks[i] ? 'checked' : ''}>×${i + 1}</label>`).join('')}
             </span>
@@ -2992,8 +3001,8 @@
         </div>
 
         <div class="rec-bar">
-          <button type="button" class="btn btn-sm" id="recStartBtn">${tr('🎙️ Ghi âm giọng mình', '🎙️ Record Voice')}</button>
-          <button type="button" class="btn btn-sm btn-orange hidden" id="recStopBtn"><span class="rec-dot"></span> ${tr('Dừng ghi âm', 'Stop Recording')}</button>
+          <button type="button" class="btn btn-sm" id="recStartBtn">${bi('🎙️ Ghi âm', 'Record')}</button>
+          <button type="button" class="btn btn-sm btn-orange hidden" id="recStopBtn"><span class="rec-dot"></span> ${bi('Dừng ghi', 'Stop')}</button>
           <audio id="recAudioEl" controls class="hidden" style="height:30px;max-width:240px;"></audio>
           <span style="font-size:12px;color:var(--muted);">${tr('Lưu ngay trên máy, 0 phí API.', 'Saved locally in your browser.')}</span>
         </div>
@@ -3015,7 +3024,7 @@
         </div>
 
         <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          ${dEn ? `<button type="button" class="btn btn-sm btn-green" id="toggleDiagTransBtn">Xem bản dịch tiếng Việt</button>` : ''}
+          ${dEn ? `<button type="button" class="btn btn-sm btn-green" id="toggleDiagTransBtn">${bi('Xem bản dịch', 'VI Trans')}</button>` : ''}
           <a class="en-tool-btn en-only-el" href="${esc(translateUrl((u.dialogue || []).map(t => t.speaker + ': ' + t.text).join(' ')))}" target="_blank" rel="noopener">🌐 Translate Dialogue</a>
         </div>
         ${dEn ? `<div id="diagTransBox" class="translation-drawer hidden">${inlineMd(dEn)}</div>` : ''}
@@ -3025,8 +3034,8 @@
         <div class="dialogue-toolbar">
           <h2 style="margin:0;">${tr('5.2 Bài đọc:', '5.2 Reading:')} ${esc(u.readingTitle || tr('Bài đọc', 'Reading'))}</h2>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <button type="button" class="btn btn-sm" id="toggleReadModeBtn">${readingFocusMode ? tr('📄 Xem cả bài', '📄 Full Passage') : tr('🃏 Đọc từng câu', '🃏 Sentence by Sentence')}</button>
-            ${readingFocusMode ? '' : `<button type="button" class="btn btn-sm btn-primary" id="playReadingBtn">${tr('🔊 Nghe cả bài (tô sáng câu)', '🔊 Play Full Passage')}</button>`}
+            <button type="button" class="btn btn-sm" id="toggleReadModeBtn">${readingFocusMode ? bi('📄 Xem cả bài', 'Full') : bi('🃏 Từng câu', 'Cards')}</button>
+            ${readingFocusMode ? '' : `<button type="button" class="btn btn-sm btn-primary" id="playReadingBtn">${bi('🔊 Nghe cả bài', 'Play All')}</button>`}
             <span class="shadow-checks">${tr('Đọc to:', 'Read aloud:')}
               ${[0, 1, 2].map(i => `<label><input type="checkbox" data-shadow="${rShadowKey}" data-si="${i}" ${rChecks[i] ? 'checked' : ''}>×${i + 1}</label>`).join('')}
             </span>
@@ -3044,7 +3053,7 @@
               <div class="reading-focus-card">
                 <div class="reading-focus-head">
                   <span class="step-deck-badge">${tr('Câu', 'Sentence')} ${readingSentIdx + 1} / ${allSents.length}</span>
-                  <button type="button" class="sky-play-btn" id="playFocusSentBtn" data-sent="${esc(curS)}">${tr('🔊 Nghe câu này', '🔊 Listen')}</button>
+                  <button type="button" class="sky-play-btn" id="playFocusSentBtn" data-sent="${esc(curS)}">${bi('🔊 Nghe câu này', 'Listen')}</button>
                 </div>
                 <div class="reading-focus-sent">${inlineMd(curS)}</div>
                 <div class="reading-focus-nav">
@@ -3066,7 +3075,7 @@
         })()}
 
         <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          ${rEn ? `<button type="button" class="btn btn-sm btn-green" id="toggleReadTransBtn">Xem bản dịch tiếng Việt</button>` : ''}
+          ${rEn ? `<button type="button" class="btn btn-sm btn-green" id="toggleReadTransBtn">${bi('Xem bản dịch', 'VI Trans')}</button>` : ''}
           <a class="en-tool-btn en-only-el" href="${esc(translateUrl((u.readingParagraphs || []).join(' ')))}" target="_blank" rel="noopener">🌐 Translate Passage</a>
         </div>
         ${rEn ? `<div id="readTransBox" class="translation-drawer hidden">${inlineMd(rEn)}</div>` : ''}
@@ -3167,7 +3176,7 @@
     if (dtb && dtBox) {
       dtb.addEventListener('click', () => {
         const h = dtBox.classList.toggle('hidden');
-        dtb.textContent = h ? 'Xem bản dịch tiếng Việt' : 'Ẩn bản dịch tiếng Việt';
+        dtb.innerHTML = h ? bi('Xem bản dịch', 'VI Trans') : bi('Ẩn bản dịch', 'Hide');
       });
     }
     const rtb = document.getElementById('toggleReadTransBtn');
@@ -3175,7 +3184,7 @@
     if (rtb && rtBox) {
       rtb.addEventListener('click', () => {
         const h = rtBox.classList.toggle('hidden');
-        rtb.textContent = h ? 'Xem bản dịch tiếng Việt' : 'Ẩn bản dịch tiếng Việt';
+        rtb.innerHTML = h ? bi('Xem bản dịch', 'VI Trans') : bi('Ẩn bản dịch', 'Hide');
       });
     }
   }
@@ -3198,7 +3207,7 @@
       const ansMd = matchedAns ? matchedAns.bodyMd : '';
       const nextEx = exList[idx + 1];
       const nextLetterMatch = nextEx && nextEx.title.match(/^([A-F])\./);
-      const nextLabel = nextLetterMatch ? `${tr('Phần', 'Part')} ${nextLetterMatch[1]}` : tr('phần tiếp', 'Next');
+      const nextLabel = nextLetterMatch ? bi(`Phần ${nextLetterMatch[1]}`, `Part ${nextLetterMatch[1]}`) : bi('Phần tiếp', 'Next');
       const hideCard = !exShowAll && idx !== activeExPart;
       return `
         <section class="card ${hideCard ? 'hidden' : ''}" data-ex-idx="${idx}">
@@ -3206,15 +3215,15 @@
             <h3>${inlineMd(ex.title)} <span class="grade-sec-pill"></span></h3>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <a class="en-tool-btn en-only-el" href="${esc(translateViToEnUrl(ex.title + ' ' + (ex.bodyMd || '').slice(0, 500)))}" target="_blank" rel="noopener">🌐 Translate</a>
-              ${(matchedAns && matchedAns.itemKeys && matchedAns.itemKeys.length) ? `<button type="button" class="btn btn-sm btn-primary" data-grade-sec="${idx}">${tr('✅ Chấm phần này', '✅ Grade Part')}</button>` : ''}
-              ${ansMd ? `<button type="button" class="btn btn-sm btn-green" data-toggle-ans="${idx}">${tr('Xem đáp án', 'Show Key')}</button>` : ''}
+              ${(matchedAns && matchedAns.itemKeys && matchedAns.itemKeys.length) ? `<button type="button" class="btn btn-sm btn-primary" data-grade-sec="${idx}">${bi('✅ Chấm phần này', 'Grade')}</button>` : ''}
+              ${ansMd ? `<button type="button" class="btn btn-sm btn-green" data-toggle-ans="${idx}">${bi('Xem đáp án', 'Key')}</button>` : ''}
             </div>
           </div>
           <div class="md-body">${mdToHtml(ex.bodyMd, { interactiveBlanks: true, draftPrefix: `${u.id}:ex${idx}` })}</div>
           ${ansMd ? `<div class="answer-drawer hidden md-body" id="ansBox_${idx}">${mdToHtml(ansMd)}</div>` : ''}
           ${(!exShowAll && idx < exList.length - 1) ? `
             <div class="ex-next-footer">
-              <button type="button" class="btn btn-primary" data-go-ex="${idx + 1}">${tr('→ Sang', '→ Next')} ${nextLabel}</button>
+              <button type="button" class="btn btn-primary" data-go-ex="${idx + 1}">→ ${nextLabel}</button>
             </div>
           ` : ''}
         </section>
@@ -3223,7 +3232,7 @@
 
     const partPillsHtml = exList.map((ex, idx) => {
       const letterMatch = ex.title.match(/^([A-F])\./);
-      const lbl = letterMatch ? `${tr('Phần', 'Part')} ${letterMatch[1]}` : `${tr('Phần', 'Part')} ${idx + 1}`;
+      const lbl = letterMatch ? bi(`Phần ${letterMatch[1]}`, `Part ${letterMatch[1]}`) : bi(`Phần ${idx + 1}`, `Part ${idx + 1}`);
       return `<button type="button" class="ex-part-pill ${!exShowAll && idx === activeExPart ? 'active' : ''}" data-pick-ex="${idx}">${lbl}</button>`;
     }).join('');
 
@@ -3239,11 +3248,11 @@
           <strong>${tr('✅ Chấm điểm tự động:', '✅ Auto-Grading:')}</strong> ${tr('Chọn từng phần 10 câu cho đỡ rối mắt, điền xong bấm chấm ngay!', 'Pick a 10-question part, fill in the blanks, then click Grade!')}
           ${savedUnitSc ? `<span class="badge badge-green" style="margin-left:8px;">${tr('Kỷ lục:', 'Best:')} ${savedUnitSc.got}/${savedUnitSc.total}</span>` : ''}
         </div>
-        <button type="button" class="btn btn-sm btn-primary" id="gradeAllUnitBtn">${tr('✅ Chấm toàn bài', '✅ Grade All')}</button>
+        <button type="button" class="btn btn-sm btn-primary" id="gradeAllUnitBtn">${bi('✅ Chấm toàn bài', 'Grade All')}</button>
       </div>
       <div class="ex-part-pills">
         ${partPillsHtml}
-        <button type="button" class="btn btn-sm" id="toggleExAllBtn">${exShowAll ? tr('🃏 Làm từng phần (10 câu)', '🃏 One Part at a Time') : tr('📋 Hiện cả 6 phần', '📋 Show All 6 Parts')}</button>
+        <button type="button" class="btn btn-sm" id="toggleExAllBtn">${exShowAll ? bi('🃏 Từng phần', '1 Part') : bi('📋 Cả 6 phần', 'All 6')}</button>
       </div>
 
       ${exCards}
@@ -3252,7 +3261,7 @@
         <section class="card card-green">
           <div class="exercise-card-head">
             <h3>${tr('Đáp án đầy đủ', 'Full Answer Key')}</h3>
-            <button type="button" class="btn btn-sm btn-green" id="toggleFullAnsBtn">${tr('Xem đáp án', 'Show Key')}</button>
+            <button type="button" class="btn btn-sm btn-green" id="toggleFullAnsBtn">${bi('Xem đáp án', 'Key')}</button>
           </div>
           <div class="answer-drawer hidden md-body" id="fullAnsBox">${mdToHtml(fallbackAns)}</div>
         </section>
@@ -3263,7 +3272,7 @@
         <ul class="checklist" style="margin-bottom:14px;">${selfCheckHtml}</ul>
         ${u.scoreLine ? `<p style="font-size:13.5px;color:var(--muted);margin:0 0 12px;">${inlineMd(u.scoreLine)}</p>` : ''}
         <button type="button" class="btn ${state.completedUnits[u.id] ? 'btn-green' : 'btn-primary'}" id="bottomCompleteBtn">
-          ${state.completedUnits[u.id] ? tr('✓ Đã hoàn thành bài', '✓ Unit Completed') : tr('✓ Đánh dấu hoàn thành bài', '✓ Mark Unit Complete')}
+          ${state.completedUnits[u.id] ? bi('✓ Hoàn thành bài', 'Completed') : bi('✓ Đánh dấu xong', 'Mark Complete')}
         </button>
       </section>
     `;
@@ -3278,7 +3287,7 @@
         b.classList.toggle('active', parseInt(b.dataset.pickEx, 10) === idx);
       });
       const tg = document.getElementById('toggleExAllBtn');
-      if (tg) tg.textContent = tr('📋 Hiện cả 6 phần', '📋 Show All 6 Parts');
+      if (tg) tg.innerHTML = bi('📋 Cả 6 phần', 'All 6');
       const targetSec = panel.querySelector(`section[data-ex-idx="${idx}"]`);
       if (targetSec) targetSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
@@ -3298,7 +3307,7 @@
         b.classList.toggle('active', !exShowAll && parseInt(b.dataset.pickEx, 10) === activeExPart);
       });
       panel.querySelectorAll('.ex-next-footer').forEach(f => f.classList.toggle('hidden', exShowAll));
-      tExAll.textContent = exShowAll ? tr('🃏 Làm từng phần (10 câu)', '🃏 One Part at a Time') : tr('📋 Hiện cả 6 phần', '📋 Show All 6 Parts');
+      tExAll.innerHTML = exShowAll ? bi('🃏 Từng phần', '1 Part') : bi('📋 Cả 6 phần', 'All 6');
     });
 
     // Track focus for special character insertion
@@ -3334,7 +3343,7 @@
         const box = document.getElementById(`ansBox_${btn.dataset.toggleAns}`);
         if (!box) return;
         const hidden = box.classList.toggle('hidden');
-        btn.textContent = hidden ? tr('Xem đáp án', 'Show Key') : tr('Ẩn đáp án', 'Hide Key');
+        btn.innerHTML = hidden ? bi('Xem đáp án', 'Key') : bi('Ẩn đáp án', 'Hide');
       });
     });
 
@@ -3382,7 +3391,7 @@
     if (fBtn && fBox) {
       fBtn.addEventListener('click', () => {
         const h = fBox.classList.toggle('hidden');
-        fBtn.textContent = h ? tr('Xem đáp án', 'Show Key') : tr('Ẩn đáp án', 'Hide Key');
+        fBtn.innerHTML = h ? bi('Xem đáp án', 'Key') : bi('Ẩn đáp án', 'Hide');
       });
     }
 

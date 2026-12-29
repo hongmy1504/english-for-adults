@@ -2513,3 +2513,38 @@ body.dark-mode .en-grammar-note {
     font-size: 11.5px;
   }
 }
+
+/* =====================================================================
+   BILINGUAL BUTTONS (VI / EN in default mode, EN-only when toggled)
+   ===================================================================== */
+.bi-en {
+  font-weight: 600;
+  opacity: 0.78;
+  font-size: 0.86em;
+  margin-left: 2px;
+}
+.unit-tab .tab-lbl {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+  text-align: left;
+}
+.unit-tab .bi-tab-en {
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.78;
+}
+@media (max-width: 640px) {
+  .unit-tab .tab-lbl {
+    align-items: center;
+    text-align: center;
+  }
+  .unit-tab .bi-tab-en {
+    font-size: 9px;
+    opacity: 0.75;
+  }
+  #proStatusBtn .bi-en {
+    font-size: 0.82em;
+  }
+}

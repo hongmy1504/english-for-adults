@@ -35,6 +35,10 @@
     return isEn() ? en : vi;
   }
 
+  function bi(vi, en) {
+    return (window.EFA_LANG && window.EFA_LANG.bi) ? window.EFA_LANG.bi(vi, en) : (isEn() ? en : `${vi} / ${en}`);
+  }
+
   function translateUrl(text) {
     if (window.EFA_LANG && window.EFA_LANG.translateUrl) return window.EFA_LANG.translateUrl(text);
     return 'https://translate.google.com/?sl=en&tl=auto&text=' + encodeURIComponent(text || '') + '&op=translate';
@@ -170,7 +174,7 @@
             <div style="font-size:44px;">🌤️</div>
             <h2>${tr('Chưa có thẻ từ nào', 'No flashcards yet')}</h2>
             <p style="color:var(--muted);">${tr('Mở thử Unit 1 để bắt đầu nhé!', 'Open Unit 1 to get started!')}</p>
-            <button type="button" class="btn btn-primary" id="swBackBtn">${tr('← Trang chủ', '← Home')}</button>
+            <button type="button" class="btn btn-primary" id="swBackBtn">${bi('← Trang chủ', 'Home')}</button>
           </div>`;
         document.getElementById('swBackBtn').addEventListener('click', hooks.onBack);
         return;
@@ -189,8 +193,8 @@
                 ${tr('Đang theo dõi SRS:', 'SRS tracked:')} <strong>${stats.totalTracked} ${tr('từ', 'words')}</strong>
               </p>
               <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-                <button type="button" class="btn btn-primary" id="swAgainBtn">${tr('🔄 Quẹt thêm 10 thẻ', '🔄 Swipe 10 More')}</button>
-                <button type="button" class="btn" id="swBackBtn">${tr('← Trang chủ', '← Home')}</button>
+                <button type="button" class="btn btn-primary" id="swAgainBtn">${bi('🔄 Quẹt thêm 10 thẻ', '10 More')}</button>
+                <button type="button" class="btn" id="swBackBtn">${bi('← Trang chủ', 'Home')}</button>
               </div>
             </div>
           </div>`;
@@ -209,14 +213,14 @@
               <span class="step-deck-badge">${tr('Thẻ', 'Card')} ${idx + 1} / ${deck.length}</span>
               <span>🧠 ${tr('Cần ôn SRS:', 'SRS Due:')} <strong>${stats.dueCount}</strong></span>
             </div>
-            <button type="button" class="btn btn-sm" id="swBackBtn">${tr('← Trang chủ', '← Home')}</button>
+            <button type="button" class="btn btn-sm" id="swBackBtn">${bi('← Trang chủ', 'Home')}</button>
           </div>
           <div class="progress-bar" style="margin-bottom:16px;"><div class="progress-fill" style="width:${pct}%"></div></div>
 
           <div class="swipe-card ${flipped ? 'flipped' : ''}" id="swCard" role="button" tabindex="0">
             <div class="swipe-card-top">
               <span class="badge">Unit ${item.unitId}</span>
-              <button type="button" class="sky-play-btn" id="swSpeakBtn" style="padding:6px 14px;font-size:13px;">${tr('🔊 Nghe', '🔊 Listen')}</button>
+              <button type="button" class="sky-play-btn" id="swSpeakBtn" style="padding:6px 14px;font-size:13px;">${bi('🔊 Nghe', 'Listen')}</button>
             </div>
             <div class="swipe-word">${esc(item.word)}</div>
             ${item.stems ? `<div class="swipe-ipa">${esc(item.stems)}</div>` : ''}
@@ -232,9 +236,9 @@
           </div>
 
           <div class="swipe-actions">
-            <button type="button" class="btn swipe-btn-no" id="swNoBtn">${tr('👈 Ôn lại', '👈 Again')}</button>
-            <button type="button" class="btn" id="swFlipBtn">${flipped ? tr('Ẩn nghĩa', 'Hide') : tr('👀 Xem nghĩa', '👀 Reveal')}</button>
-            <button type="button" class="btn btn-green swipe-btn-yes" id="swYesBtn">${tr('Đã thuộc 👉', 'Got It 👉')}</button>
+            <button type="button" class="btn swipe-btn-no" id="swNoBtn">${bi('👈 Ôn lại', 'Again')}</button>
+            <button type="button" class="btn" id="swFlipBtn">${flipped ? bi('Ẩn nghĩa', 'Hide') : bi('👀 Xem nghĩa', 'Reveal')}</button>
+            <button type="button" class="btn btn-green swipe-btn-yes" id="swYesBtn">${bi('Đã thuộc 👉', 'Got It 👉')}</button>
           </div>
         </div>
       `;
@@ -363,7 +367,7 @@
                 <h2 style="margin:0 0 4px;">${tr('🎧 Nghe rảnh tay (Xe buýt &amp; Nằm giường)', '🎧 Hands-Free Audio Player')}</h2>
                 <p style="margin:0;color:var(--muted);font-size:13.5px;">${tr('Bấm Phát 1 lần — máy tự đọc nối tiếp liên tục để bạn nghe không cần nhìn màn hình.', 'Tap Play once — continuous audio playback for commuting or bedtime.')}</p>
               </div>
-              <button type="button" class="btn btn-sm" id="apBackBtn">${tr('← Trang chủ', '← Home')}</button>
+              <button type="button" class="btn btn-sm" id="apBackBtn">${bi('← Trang chủ', 'Home')}</button>
             </div>
             <div class="audio-controls-grid">
               <label>
@@ -421,7 +425,7 @@
               <div class="audio-now-vi">🇻🇳 ${esc(curTrack.vi)}</div>
               <div class="audio-btns-row">
                 <button type="button" class="step-nav-circle" id="apPrevBtn" ${curIdx === 0 ? 'disabled' : ''}>⏮</button>
-                <button type="button" class="sky-play-btn audio-big-btn" id="apPlayToggleBtn">${playerRunning ? tr('⏸ Tạm dừng', '⏸ Pause') : tr('▶ Phát rảnh tay', '▶ Play Audio')}</button>
+                <button type="button" class="sky-play-btn audio-big-btn" id="apPlayToggleBtn">${playerRunning ? bi('⏸ Tạm dừng', 'Pause') : bi('▶ Phát rảnh tay', 'Play')}</button>
                 <button type="button" class="step-nav-circle" id="apNextBtn" ${curIdx >= tracks.length - 1 ? 'disabled' : ''}>⏭</button>
               </div>
             ` : `<p style="color:var(--muted);margin:0;">${tr('Chưa có mục nào trong danh sách này. Hãy chuyển sang <strong>Từ vựng theo Unit</strong> hoặc <strong>Truyện ngắn song ngữ</strong> nhé!', 'No items in this playlist yet. Switch to <strong>Unit Vocabulary</strong> or <strong>Short Stories</strong>!')}</p>`}
@@ -501,7 +505,7 @@
                 <h2 style="margin:0 0 4px;">${tr('🗣️ Bảng 44 âm IPA tương tác', '🗣️ Interactive 44-Phoneme IPA Chart')}</h2>
                 <p style="margin:0;color:var(--muted);font-size:13.5px;">${tr('Chạm từng âm để xem khẩu hình chuẩn &amp; nghe 3 từ ví dụ US/UK — hợp cả trẻ em lẫn người lớn mất gốc!', 'Tap any sound to hear 3 clear US/UK example words.')}</p>
               </div>
-              <button type="button" class="btn btn-sm" id="ipaBackBtn">${tr('← Trang chủ', '← Home')}</button>
+              <button type="button" class="btn btn-sm" id="ipaBackBtn">${bi('← Trang chủ', 'Home')}</button>
             </div>
           </div>
 
@@ -588,14 +592,14 @@
                   <h2 style="margin:0 0 4px;">${tr('⚡ Bảng 12 Thì &amp; 120 Động từ Bất quy tắc', '⚡ 12 English Tenses &amp; 120 Irregular Verbs')}</h2>
                   <p style="margin:0;color:var(--muted);font-size:13.5px;">${tr('Tra nhanh trong 1 màn hình — công thức, dấu hiệu, ví dụ có loa &amp; bẫy hay sai.', 'Quick reference — formulas, time signals, audio examples &amp; quick quiz.')}</p>
                 </div>
-                <button type="button" class="btn btn-sm" id="grBackBtn">${tr('← Trang chủ', '← Home')}</button>
+                <button type="button" class="btn btn-sm" id="grBackBtn">${bi('← Trang chủ', 'Home')}</button>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-                <button type="button" class="btn btn-sm btn-primary" data-grmode="tenses">${tr('⏱️ 12 Thì Tiếng Anh', '⏱️ 12 English Tenses')}</button>
-                <button type="button" class="btn btn-sm" data-grmode="verbs">${tr('🔤 120 Động từ Bất quy tắc', '🔤 120 Irregular Verbs')}</button>
+                <button type="button" class="btn btn-sm btn-primary" data-grmode="tenses">${bi('⏱️ 12 Thì', '12 Tenses')}</button>
+                <button type="button" class="btn btn-sm" data-grmode="verbs">${bi('🔤 120 Bất quy tắc', '120 Verbs')}</button>
               </div>
               <div class="cute-filter-row" style="margin-top:10px;">
-                ${[['all', tr('Tất cả (12)', 'All (12)')], ['present', tr('Hiện tại (4)', 'Present (4)')], ['past', tr('Quá khứ (4)', 'Past (4)')], ['future', tr('Tương lai (4)', 'Future (4)')]].map(([k, l]) =>
+                ${[['all', bi('Tất cả (12)', 'All')], ['present', bi('Hiện tại (4)', 'Present')], ['past', bi('Quá khứ (4)', 'Past')], ['future', bi('Tương lai (4)', 'Future')]].map(([k, l]) =>
                   `<button type="button" class="cute-filter-btn ${tenseGroup === k ? 'active' : ''}" data-tg="${k}">${l}</button>`
                 ).join('')}
               </div>
@@ -643,12 +647,12 @@
                   <h2 style="margin:0 0 4px;">${tr('⚡ Bảng 12 Thì &amp; 120 Động từ Bất quy tắc', '⚡ 12 English Tenses &amp; 120 Irregular Verbs')}</h2>
                   <p style="margin:0;color:var(--muted);font-size:13.5px;">${tr('Tìm nhanh V1 – V2 – V3 hoặc bấm kiểm tra nhanh 10 câu để nhớ lâu.', 'Search V1–V2–V3 or test yourself with a quick 10-verb quiz.')}</p>
                 </div>
-                <button type="button" class="btn btn-sm" id="grBackBtn">${tr('← Trang chủ', '← Home')}</button>
+                <button type="button" class="btn btn-sm" id="grBackBtn">${bi('← Trang chủ', 'Home')}</button>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-                <button type="button" class="btn btn-sm" data-grmode="tenses">${tr('⏱️ 12 Thì Tiếng Anh', '⏱️ 12 English Tenses')}</button>
-                <button type="button" class="btn btn-sm btn-primary" data-grmode="verbs">${tr('🔤 120 Động từ Bất quy tắc', '🔤 120 Irregular Verbs')}</button>
-                <button type="button" class="btn btn-sm btn-orange" id="startVerbQuizBtn">${tr('🎯 Test nhanh 10 động từ', '🎯 Quick 10-Verb Quiz')}</button>
+                <button type="button" class="btn btn-sm" data-grmode="tenses">${bi('⏱️ 12 Thì', '12 Tenses')}</button>
+                <button type="button" class="btn btn-sm btn-primary" data-grmode="verbs">${bi('🔤 120 Bất quy tắc', '120 Verbs')}</button>
+                <button type="button" class="btn btn-sm btn-orange" id="startVerbQuizBtn">${bi('🎯 Test nhanh 10 từ', '10-Verb Quiz')}</button>
               </div>
               ${quizMode ? '' : `<input type="search" id="verbSearchInp" class="vocab-search" style="margin-top:10px;width:100%;max-width:420px;" placeholder="${tr('Tìm động từ (vd: go, viết, broke, ăn)...', 'Search verb (e.g. go, write, broke)...')}" value="${esc(verbQ)}">`}
             </div>
@@ -684,8 +688,8 @@
               <div style="font-size:44px;">🎉</div>
               <h2>${tr('Kết quả:', 'Score:')} ${quizScore} / ${quizItems.length}</h2>
               <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px;">
-                <button type="button" class="btn btn-primary" id="vqAgainBtn">${tr('🔄 Lượt mới', '🔄 Play Again')}</button>
-                <button type="button" class="btn" id="vqExitBtn">${tr('← Quay lại bảng tra', '← Back to Table')}</button>
+                <button type="button" class="btn btn-primary" id="vqAgainBtn">${bi('🔄 Lượt mới', 'Again')}</button>
+                <button type="button" class="btn" id="vqExitBtn">${bi('← Bảng tra', 'Table')}</button>
               </div>
             </div>`;
         }
@@ -701,8 +705,8 @@
             </div>
             <div id="vqFb" style="margin-bottom:12px;"></div>
             <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary" id="vqCheckBtn">${tr('✅ Kiểm tra', '✅ Check')}</button>
-              <button type="button" class="btn" id="vqExitBtn">${tr('Đóng test', 'Exit Quiz')}</button>
+              <button type="button" class="btn btn-primary" id="vqCheckBtn">${bi('✅ Kiểm tra', 'Check')}</button>
+              <button type="button" class="btn" id="vqExitBtn">${bi('Đóng test', 'Exit')}</button>
             </div>
           </div>`;
       }
@@ -795,7 +799,7 @@
                   <h2 style="margin:0 0 4px;">${tr('📖 Góc Truyện ngắn song ngữ (A1 → C1)', '📖 Short Stories Reader (A1 → C1)')}</h2>
                   <p style="margin:0;color:var(--muted);font-size:13.5px;">${tr('Đọc nhẹ nhàng trước khi ngủ hoặc trên xe buýt — chạm câu nào nghe câu đó, bấm 1 nút hiện dịch tiếng Việt.', 'Relaxing bedtime or commute reading — tap any sentence to listen.')}</p>
                 </div>
-                <button type="button" class="btn btn-sm" id="stBackBtn">${tr('← Trang chủ', '← Home')}</button>
+                <button type="button" class="btn btn-sm" id="stBackBtn">${bi('← Trang chủ', 'Home')}</button>
               </div>
             </div>
             <div class="cute-unit-grid">
@@ -836,10 +840,10 @@
       panel.innerHTML = `
         <div class="studio-wrap">
           <div class="step-deck-head">
-            <button type="button" class="btn btn-sm" id="stListBtn">${tr('← Chọn truyện khác', '← All Stories')}</button>
+            <button type="button" class="btn btn-sm" id="stListBtn">${bi('← Truyện khác', 'All Stories')}</button>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm ${playerRunning ? 'btn-orange' : 'btn-primary'}" id="stAutoBtn">${playerRunning ? tr('⏸ Dừng đọc', '⏸ Stop') : tr('🎧 Tự đọc cả truyện', '🎧 Auto-Read Story')}</button>
-              <button type="button" class="btn btn-sm" id="stModeBtn">${focusMode ? tr('📄 Xem cả truyện', '📄 Full Story') : tr('🃏 Đọc từng câu', '🃏 Sentence by Sentence')}</button>
+              <button type="button" class="btn btn-sm ${playerRunning ? 'btn-orange' : 'btn-primary'}" id="stAutoBtn">${playerRunning ? bi('⏸ Dừng', 'Stop') : bi('🎧 Tự đọc', 'Auto-Read')}</button>
+              <button type="button" class="btn btn-sm" id="stModeBtn">${focusMode ? bi('📄 Cả truyện', 'Full') : bi('🃏 Từng câu', 'Cards')}</button>
             </div>
           </div>
 
@@ -855,14 +859,14 @@
               <div class="reading-focus-card">
                 <div class="reading-focus-head">
                   <span class="step-deck-badge">${tr('Câu', 'Sentence')} ${sentIdx + 1} / ${st.sentences.length}</span>
-                  <button type="button" class="sky-play-btn" id="stSpeakOneBtn">${tr('🔊 Nghe câu', '🔊 Listen')}</button>
+                  <button type="button" class="sky-play-btn" id="stSpeakOneBtn">${bi('🔊 Nghe câu', 'Listen')}</button>
                 </div>
                 <div class="reading-focus-sent">${esc(cur.en)}</div>
                 ${!enMode && showTrans ? `<div class="feedback-box ok" style="margin:0 auto 18px;max-width:660px;">🇻🇳 ${esc(cur.vi)}</div>` : ''}
                 <div style="margin-bottom:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
                   ${enMode
                     ? `<a class="en-tool-btn" href="${esc(translateUrl(cur.en))}" target="_blank" rel="noopener">🌐 Translate Sentence</a>`
-                    : `<button type="button" class="btn btn-sm btn-green" id="stTransBtn">${showTrans ? 'Ẩn dịch tiếng Việt' : '🇻🇳 Xem dịch câu này'}</button>`
+                    : `<button type="button" class="btn btn-sm btn-green" id="stTransBtn">${showTrans ? bi('Ẩn dịch', 'Hide') : bi('🇻🇳 Xem dịch', 'VI Trans')}</button>`
                   }
                 </div>
                 <div class="reading-focus-nav">
@@ -887,7 +891,7 @@
                 <div style="text-align:center;margin-top:8px;">
                   ${enMode
                     ? `<a class="en-tool-btn" href="${esc(translateUrl(st.sentences.map(s => s.en).join(' ')))}" target="_blank" rel="noopener">🌐 Translate Full Story</a>`
-                    : `<button type="button" class="btn btn-sm btn-green" id="stTransBtn">${showTrans ? 'Ẩn bản dịch tiếng Việt' : '🇻🇳 Hiện bản dịch cả truyện'}</button>`
+                    : `<button type="button" class="btn btn-sm btn-green" id="stTransBtn">${showTrans ? bi('Ẩn dịch', 'Hide') : bi('🇻🇳 Xem dịch cả truyện', 'VI Trans')}</button>`
                   }
                 </div>
               </div>

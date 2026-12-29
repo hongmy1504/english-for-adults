@@ -15,6 +15,7 @@
   function cfg() { return window.EFA_CONFIG || {}; }
   function isEn() { return !!(window.EFA_LANG && window.EFA_LANG.isEn()); }
   function tr(vi, en) { return isEn() ? en : vi; }
+  function bi(vi, en) { return (window.EFA_LANG && window.EFA_LANG.bi) ? window.EFA_LANG.bi(vi, en) : (isEn() ? en : `${vi} / ${en}`); }
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -200,9 +201,9 @@
         <div class="pro-badge-top">${tr('👑 TÀI KHOẢN PRO ĐÃ KÍCH HOẠT', '👑 PRO ACCOUNT ACTIVE')}</div>
         <h2>${tr('Bạn đã mở khóa trọn bộ 140 Units (A1–C2)!', 'All 140 Units (A1–C2) Unlocked!')}</h2>
         <p style="color:var(--muted);margin:0 0 14px;">${tr('Toàn bộ 140 bài học, 9.401 từ vựng, 44 âm IPA, 12 thì, 120 động từ bất quy tắc, 10 truyện ngắn song ngữ, 695 bẫy Vietlish và Chứng nhận PNG đều đang mở sẵn cho bạn.', 'All 140 units, 9,401 words, 44 IPA sounds, 12 tenses, 120 irregular verbs, 10 short stories, 695 traps & PNG certificates are unlocked.')}</p>
-        ${c.PDF_BUNDLE_URL ? `<a href="${esc(c.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-green" style="width:100%;justify-content:center;margin-bottom:10px;">${tr('📥 Tải trọn bộ 12 Sách PDF (1.618 trang)', '📥 Download 12 PDF Books (1,618 pages)')}</a>` : ''}
+        ${c.PDF_BUNDLE_URL ? `<a href="${esc(c.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-green" style="width:100%;justify-content:center;margin-bottom:10px;">${bi('📥 Tải 12 Sách PDF', 'Download 12 PDFs')}</a>` : ''}
         <div class="feedback-box ok" style="margin-bottom:10px;">${tr('Mã kích hoạt đang dùng:', 'Active license code:')} <strong>${esc((savedLic || {}).code || 'PRO')}</strong>${expiryLabel ? `<br>${tr('Thời hạn:', 'Expires:')} <strong>${esc(expiryLabel)}</strong>` : ''}</div>
-        <button type="button" class="btn btn-primary" id="proOkDoneBtn" style="width:100%;justify-content:center;">${tr('Tiếp tục học ngay', 'Continue Learning')}</button>
+        <button type="button" class="btn btn-primary" id="proOkDoneBtn" style="width:100%;justify-content:center;">${bi('Tiếp tục học', 'Continue')}</button>
       </div>
     ` : `
       <div class="pro-modal">
@@ -248,7 +249,7 @@
             ${c.CONTACT_ZALO ? `<a href="${esc(c.CONTACT_ZALO)}" target="_blank" rel="noopener" class="btn btn-sm btn-green" style="width:100%;justify-content:center;margin-bottom:12px;">💬 ${esc(c.CONTACT_LABEL || 'Nhắn Zalo nhận mã')}</a>` : ''}
             <label style="font-size:12.5px;font-weight:700;display:block;margin-bottom:4px;">${tr('Đã có mã kích hoạt? Nhập tại đây:', 'Already have a license code? Enter it here:')}</label>
             <input type="text" id="proCodeInput" class="pro-code-input" placeholder="${tr('EFA-... hoặc EFL-...', 'EFA-... or EFL-...')}" autocomplete="off">
-            <button type="button" class="btn btn-primary" id="proUnlockBtn" style="width:100%;justify-content:center;margin-top:8px;">${tr('🔓 Kích hoạt mở khóa', '🔓 Activate & Unlock')}</button>
+            <button type="button" class="btn btn-primary" id="proUnlockBtn" style="width:100%;justify-content:center;margin-top:8px;">${bi('🔓 Kích hoạt mở khóa', 'Activate')}</button>
             <div id="proCodeMsg" style="margin-top:8px;"></div>
           </div>
         </div>
@@ -426,7 +427,7 @@
               <h2 style="margin:0 0 4px;">${tr('⚡ Tủ cứu nguy công sở 3 giây', '⚡ 3-Second Workplace Phrasebook')}</h2>
               <p style="margin:0;color:var(--muted);font-size:13.5px;">${tr('Mở nhanh trước giờ họp Zoom, phỏng vấn STAR, đàm phán hoặc viết email — bấm nghe hoặc copy dùng ngay!', 'Ready-to-use lines for Zoom meetings, STAR interviews, negotiation &amp; emails.')}</p>
             </div>
-            <button type="button" class="btn btn-sm" id="csBackBtn">${tr('← Trang chủ', '← Home')}</button>
+            <button type="button" class="btn btn-sm" id="csBackBtn">${bi('← Trang chủ', 'Home')}</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;">
             ${cats.map((c, idx) => `<button type="button" class="pill-btn ${c.id === activeCatId ? 'active' : ''}" data-cs-cat="${c.id}">${!(c.free || idx < 3) && !isProUnlocked() ? '🔒 ' : ''}${esc(c.label)}</button>`).join('')}
@@ -442,7 +443,7 @@
               <div style="font-size:28px;">🔒</div>
               <h3 style="margin:6px 0;">${tr('Chuyên mục này dành cho gói PRO', 'This category is included in PRO')}</h3>
               <p style="color:var(--muted);margin:0 0 12px;">${tr('Mở khóa để dùng toàn bộ 6 tủ tình huống công sở + 140 Units (A1–C2) + 12 cuốn PDF.', 'Unlock all 6 workplace phrasebook tabs + 140 Units (A1–C2) + 12 PDFs.')}</p>
-              <button type="button" class="btn btn-orange" id="csUnlockBtn">${tr('👑 Mở khóa PRO', '👑 Unlock PRO')}</button>
+              <button type="button" class="btn btn-orange" id="csUnlockBtn">${bi('👑 Mở khóa PRO', 'Unlock PRO')}</button>
             </div>
           ` : `
             <div class="pattern-grid">
@@ -633,7 +634,7 @@
             <h2 style="margin:0 0 4px;">${tr('🏆 Chứng nhận hoàn thành &amp; Bảng thành tích', '🏆 Certificates &amp; Progress')}</h2>
             <p style="margin:0;color:var(--muted);font-size:13.5px;">${tr('Nhập tên của bạn để tải ảnh chứng nhận PNG đẹp mắt chia sẻ lên Facebook / Threads / LinkedIn.', 'Enter your name to download shareable PNG completion certificates.')}</p>
           </div>
-          <button type="button" class="btn btn-sm" id="certBackBtn">${tr('← Trang chủ', '← Home')}</button>
+          <button type="button" class="btn btn-sm" id="certBackBtn">${bi('← Trang chủ', 'Home')}</button>
         </div>
         <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
           <input type="text" id="certNameInp" class="vocab-search" style="max-width:340px;" placeholder="${tr('Nhập họ tên của bạn...', 'Enter your full name...')}" value="${esc(savedName)}">
@@ -654,7 +655,7 @@
               </div>
               <h3>${esc(s.title)}</h3>
               <div class="progress-bar" style="margin:8px 0 12px;"><div class="progress-fill" style="width:${pct}%"></div></div>
-              <button type="button" class="btn btn-sm ${pct >= 80 ? 'btn-green' : 'btn-primary'}" data-dl-stage="${s.num}">${tr('📸 Tải chứng nhận', '📸 Download Certificate')} ${esc(s.cefr)} (PNG)</button>
+              <button type="button" class="btn btn-sm ${pct >= 80 ? 'btn-green' : 'btn-primary'}" data-dl-stage="${s.num}">${bi('📸 Tải chứng nhận', 'Download')} ${esc(s.cefr)} (PNG)</button>
             </div>
           `;
         }).join('')}
@@ -663,7 +664,7 @@
       <div class="card card-orange" style="text-align:center;">
         <h3 style="margin:0 0 6px;">${tr('🌟 Chứng nhận Toàn khóa English for Adults (A1 → C2)', '🌟 Full Course Certificate (A1 → C2)')}</h3>
         <p style="margin:0 0 12px;color:var(--muted);font-size:13.5px;">${tr('Ghi nhận hành trình chinh phục trọn bộ 140 Units &amp; 9.401 từ vựng.', 'Celebrating completion of all 140 Units &amp; 9,401 words.')}</p>
-        <button type="button" class="btn btn-orange" id="dlFullCertBtn">${tr('🏆 Tải chứng nhận Toàn khóa (PNG)', '🏆 Download Full Certificate (PNG)')}</button>
+        <button type="button" class="btn btn-orange" id="dlFullCertBtn">${bi('🏆 Tải chứng nhận Toàn khóa (PNG)', 'Full Certificate PNG')}</button>
       </div>
     `;
 
