@@ -929,54 +929,28 @@
     return t;
   }
 
+  const UNIT_ICONS = {
+    1: '🗣️', 2: '👋', 3: '🎒', 4: '🧺', 5: '👨‍👩‍👧‍👦', 6: '🌍', 7: '👕', 8: '💳', 9: '⏰', 10: '🏡',
+    11: '🩺', 12: '😊', 13: '🎚️', 14: '☀️', 15: '🎨', 16: '🏨', 17: '🌤️', 18: '🙏', 19: '🍽️', 20: '🏅',
+    21: '🏃', 22: '🛠️', 23: '🧭', 24: '🔄', 25: '📏', 26: '🍎', 27: '⚖️', 28: '🪞', 29: '🔀', 30: '👯',
+    31: '🕰️', 32: '📆', 33: '🔑', 34: '🗝️', 35: '📖', 36: '✈️', 37: '🗺️', 38: '⏳', 39: '📊', 40: '💊',
+    41: '🎩', 42: '🧩', 43: '🌲', 44: '🏦', 45: '🥈',
+    46: '⏱️', 47: '⏪', 48: '🔮', 49: '🧱', 50: '🏗️', 51: '🏛️', 52: '🛎️', 53: '⚙️', 54: '📡', 55: '☕',
+    56: '🚦', 57: '🌠', 58: '🌀', 59: '🔗', 60: '✂️', 61: '📈', 62: '🚫', 63: '🌱', 64: '📦', 65: '🏷️',
+    66: '🪶', 67: '💬', 68: '📢', 69: '🧲', 70: '📍', 71: '⚡', 72: '💻', 73: '🌉', 74: '🔢', 75: '🥉',
+    76: '💼', 77: '🎯', 78: '🏢', 79: '📹', 80: '🧳', 81: '💹', 82: '📣', 83: '🎧', 84: '🤝', 85: '✉️',
+    86: '📩', 87: '🚨', 88: '📝', 89: '✍️', 90: '🎭', 91: '👀', 92: '🔍', 93: '📌', 94: '🗽', 95: '✨',
+    96: '🦉', 97: '🎉', 98: '🫧', 99: '🖥️', 100: '🏆',
+    101: '🙃', 102: '⌛', 103: '🔦', 104: '🕵️', 105: '🧵', 106: '🔬', 107: '✒️', 108: '🎙️', 109: '🔥', 110: '😎',
+    111: '🎵', 112: '🎸', 113: '😂', 114: '💭', 115: '📚', 116: '🧐', 117: '📜', 118: '🛡️', 119: '🧑‍⚖️', 120: '🥇',
+    121: '🌊', 122: '💫', 123: '🚀', 124: '🕊️', 125: '💎', 126: '🌐', 127: '🤖', 128: '🧠', 129: '♻️', 130: '🧬',
+    131: '👔', 132: '♟️', 133: '🧯', 134: '🎤', 135: '🌏', 136: '📰', 137: '🦊', 138: '🚩', 139: '🏮', 140: '👑'
+  };
+
   function getUnitVisual(u) {
-    const bgs = ['#FFF1E6', '#FEF9C3', '#E0F2FE', '#DCFCE7', '#F3E8FF', '#FFE4E6'];
-    const txt = ((u.fiTitle || '') + ' ' + (u.enTitle || '')).toLowerCase();
-    const rules = [
-      // Real-world concrete topics FIRST so they beat generic grammar keywords
-      [/greet|hello|chào|giới thiệu|intro|alphabet|phát âm|pronunci/, '👋'],
-      [/countries|quốc gia|nationalit|quốc tịch|culture|văn hóa|global|quốc tế|society|xã hội/, '🌍'],
-      [/clothes|trang phục|quần áo|fashion|wear|mặc/, '👕'],
-      [/personality|tính cách|feeling|emotion|cảm xúc/, '😊'],
-      [/family|gia đình|home|house|nhà|room|nhà cửa|living/, '🏡'],
-      [/food|eat|drink|coffee|ăn|uống|nhà hàng|restaurant|order|gọi món|ẩm thực/, '☕'],
-      [/travel|hotel|airport|du lịch|khách sạn|sân bay|trip|flight|transport|giao thông|hỏi đường|direction/, '🧳'],
-      [/shop|money|buy|price|mua|tiền|bank|ngân hàng|budget|tài chính|ngân sách|invoice|payment|số đếm|number/, '💳'],
-      [/time|clock|daily|routine|thời gian|thói quen|sinh hoạt|schedule|lịch|date|giờ/, '⏰'],
-      [/weather|thời tiết|nature|season|thiên nhiên|mùa/, '🌤️'],
-      [/climate|esg|môi trường|environment|green|sustainab/, '🌱'],
-      [/health|doctor|body|bệnh|sức khỏe|cơ thể|khám|medical|hospital|longevity|y tế/, '🩺'],
-      [/objects|đồ vật|everyday|vật dụng/, '🎒'],
-      [/plural|số nhiều|demonstrative|chỉ định/, '🧺'],
-      [/hobby|sở thích|art|music|nghệ thuật|âm nhạc/, '🎨'],
-      [/song|bài hát|rhythm|lyrics/, '🎵'],
-      [/meme|hài hước|humor|wordplay/, '😂'],
-      [/quote|trích dẫn|wisdom/, '💭'],
-      [/degree|mức độ|measurement|đơn vị đo|chart|biểu đồ|compar|so sánh|quantifier|lượng từ/, '📊'],
-      [/request|xin phép|lịch sự|polite|refusal|từ chối/, '🙏'],
-      [/email|mail|writing|write|viết|report|báo cáo|memo|thư|essay|luận|paragraph/, '✉️'],
-      [/phone|call|gọi điện|chat|small talk|tin nhắn|zoom|online/, '💬'],
-      [/interview|phỏng vấn|cv|resume|career|nghề|job|xin việc|star/, '🎯'],
-      [/negotiat|đàm phán|contract|hợp đồng|deal|agree|thỏa thuận|conflict|xung đột/, '🤝'],
-      [/present|thuyết trình|pitch|speak|phát biểu|debate|tranh luận|rhetoric|persuad|keynote/, '🎤'],
-      [/meeting|họp|office|work|công sở|công việc|team|project|dự án|agile|remote|stakeholder/, '💻'],
-      [/ai |trí tuệ|tech|công nghệ|digital|ethic/, '🤖'],
-      [/psycholog|tâm lý|emotional intelligence|eq/, '🧠'],
-      [/crisis|khủng hoảng|difficult talk|risk|rủi ro/, '🛡️'],
-      [/econom|kinh tế|market|thị trường|sales|marketing|bán hàng|tiếp thị/, '📈'],
-      [/translation|chuyển ngữ|vietlish|register|ngữ vực/, '🔄'],
-      [/phrasal|idiom|slang|filler|expression|thành ngữ|cụm từ|tự nhiên|discourse|nuance/, '✨'],
-      [/news|media|tin tức|báo chí|social|survey|bias/, '📰'],
-      [/law|legal|pháp lý|luật|policy|chính sách|complian/, '⚖️'],
-      [/leader|lãnh đạo|strategy|chiến lược|exec|board|decision|quyết định|manage|quản lý|bluf/, '🚀'],
-      [/review|test|tổng ôn|kiểm tra|checkpoint|capstone|progress/, '📝']
-    ];
-    const fallbacks = ['🧩', '📐', '✏️', '🔖', '💡', '🗣️', '📚', '⭐'];
-    let emoji = '';
-    for (let i = 0; i < rules.length; i++) {
-      if (rules[i][0].test(txt)) { emoji = rules[i][1]; break; }
-    }
-    if (!emoji) emoji = fallbacks[(u.id - 1) % fallbacks.length];
+    const bgs = ['#FFF1E6', '#FEF9C3', '#E0F2FE', '#DCFCE7', '#F3E8FF', '#FFE4E6', '#ECFEFF', '#FEF3C7', '#E0E7FF', '#F0FDF4'];
+    const fallbacks = ['🧩', '📐', '✏️', '🔖', '💡', '📚', '⭐', '🎲'];
+    const emoji = UNIT_ICONS[u.id] || fallbacks[(u.id - 1) % fallbacks.length];
     return { emoji, bg: bgs[(u.id - 1) % bgs.length] };
   }
 
