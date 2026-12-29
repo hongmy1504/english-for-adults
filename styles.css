@@ -2348,3 +2348,33 @@ body.dark-mode .unit-tab.active {
   .main-content { padding: 14px 12px 98px; }
   .toast { bottom: 84px; }
 }
+
+/* Placement Test 3-Skill Badges & Breakdown Grid */
+.pt-skill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid transparent;
+}
+.pt-skill-badge.sk-grammar { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+.pt-skill-badge.sk-vocab   { background: #F0FDF4; color: #15803D; border-color: #BBF7D0; }
+.pt-skill-badge.sk-spoken  { background: #FFF7ED; color: #C2410C; border-color: #FED7AA; }
+.pt-skills-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.pt-skill-card {
+  background: var(--canvas);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+body.dark-mode .pt-skill-badge.sk-grammar { background: #1E293B; color: #93C5FD; border-color: #334155; }
+body.dark-mode .pt-skill-badge.sk-vocab   { background: #14281D; color: #86EFAC; border-color: #1F4E35; }
+body.dark-mode .pt-skill-badge.sk-spoken  { background: #332217; color: #FDBA74; border-color: #6B3B1E; }

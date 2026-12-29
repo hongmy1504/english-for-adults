@@ -1475,67 +1475,102 @@
       main.innerHTML = `<div class="card card-orange"><h2>Chưa có dữ liệu Placement Test</h2><p>Chạy lại <code>Build-WebData.ps1</code> để tạo <code>data/placement.js</code>.</p></div>`;
       return;
     }
-    const activeMode = mode || 'quick';
+    const activeMode = mode || 'standard';
+    function pickBalanced(stageNum, nG, nV, nS) {
+      const qs = pt.questions.filter(q => q.stage === stageNum);
+      return qs.filter(q => (q.skill || 'grammar') === 'grammar').slice(0, nG)
+        .concat(qs.filter(q => q.skill === 'vocab').slice(0, nV))
+        .concat(qs.filter(q => q.skill === 'spoken').slice(0, nS));
+    }
     const picked = activeMode === 'full'
       ? pt.questions.slice()
-      : [1, 2, 3, 4, 5, 6].flatMap(s => pt.questions.filter(q => q.stage === s).slice(0, 3));
+      : activeMode === 'deep'
+        ? [1, 2, 3, 4, 5, 6].flatMap(s => pickBalanced(s, 4, 3, 3))
+        : [1, 2, 3, 4, 5, 6].flatMap(s => pickBalanced(s, 2, 2, 2));
     const userAns = {};
+    const skillMeta = {
+      grammar: { lbl: 'Ngữ pháp', ico: '📐', cls: 'sk-grammar', color: '#2563EB' },
+      vocab:   { lbl: 'Từ vựng',  ico: '🗂️', cls: 'sk-vocab',   color: '#16A34A' },
+      spoken:  { lbl: 'Giao tiếp', ico: '💬', cls: 'sk-spoken',  color: '#EA580C' }
+    };
 
     main.innerHTML = `
       <div class="card card-blue">
         <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;">
           <div>
-            <h2 style="margin:0 0 4px;">🎯 Kiểm tra trình độ đầu vào (A1 → C2)</h2>
-            <p style="margin:0;color:var(--muted);font-size:13.5px;">Chấm điểm tự động theo 6 cấp độ CEFR để biết chính xác nên bắt đầu từ Unit nào.</p>
+            <h2 style="margin:0 0 4px;">🎯 Kiểm tra trình độ toàn diện (A1 → C2 · 120 câu)</h2>
+            <p style="margin:0;color:var(--muted);font-size:13.5px;">Đánh giá cân bằng cả <strong>3 trụ cột</strong>: <strong>Ngữ pháp · Từ vựng · Tiếng Anh giao tiếp thông dụng</strong> (có loa nghe câu hội thoại).</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm ${activeMode === 'quick' ? 'btn-primary' : ''}" id="ptQuickBtn">Nhanh (18 câu · ~5 phút)</button>
-            <button type="button" class="btn btn-sm ${activeMode === 'full' ? 'btn-primary' : ''}" id="ptFullBtn">Đầy đủ (60 câu · ~25 phút)</button>
+            <button type="button" class="btn btn-sm ${activeMode === 'standard' ? 'btn-primary' : ''}" id="ptStdBtn">Test Chuẩn (36 câu · ~10p)</button>
+            <button type="button" class="btn btn-sm ${activeMode === 'deep' ? 'btn-primary' : ''}" id="ptDeepBtn">Chuyên sâu (60 câu · ~18p)</button>
+            <button type="button" class="btn btn-sm ${activeMode === 'full' ? 'btn-primary' : ''}" id="ptFullBtn">Toàn diện (120 câu · ~35p)</button>
             <button type="button" class="btn btn-sm" id="ptBackBtn">← Trang chủ</button>
           </div>
         </div>
       </div>
       <div id="ptResultBox"></div>
       <div id="ptList">
-        ${picked.map((q, idx) => `
+        ${picked.map((q, idx) => {
+          const sm = skillMeta[q.skill] || skillMeta.grammar;
+          return `
           <div class="pt-q-card" data-qid="${q.id}">
             <div class="pt-q-head">
               <strong>Câu ${idx + 1}. ${inlineMd(q.q)}</strong>
-              <span class="badge">${esc(q.cefr)}</span>
+              <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap;">
+                ${q.skill === 'spoken' ? `<button type="button" class="tts-btn" data-pt-speak="${esc(q.q)}" title="Nghe câu giao tiếp">🔊</button>` : ''}
+                <span class="pt-skill-badge ${sm.cls}">${sm.ico} ${sm.lbl}</span>
+                <span class="badge">${esc(q.cefr)}</span>
+              </div>
             </div>
             <div class="pt-opts">
               ${['A', 'B', 'C', 'D'].map(k => `<button type="button" class="pt-opt-btn" data-qid="${q.id}" data-opt="${k}"><strong>${k}.</strong> ${inlineMd(q.options[k] || '')}</button>`).join('')}
             </div>
             <div class="pt-fb" id="ptFb_${q.id}"></div>
           </div>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
       <div class="card" style="text-align:center;">
-        <button type="button" class="btn btn-green" id="ptSubmitBtn">✅ Nộp bài &amp; Xem bản đồ trình độ</button>
+        <div id="ptCountLbl" style="font-size:13.5px;color:var(--muted);margin-bottom:10px;font-weight:600;">Đã chọn: 0 / ${picked.length} câu</div>
+        <button type="button" class="btn btn-green" id="ptSubmitBtn">✅ Nộp bài &amp; Xem bản đồ 3 kỹ năng</button>
       </div>
     `;
 
-    document.getElementById('ptQuickBtn').addEventListener('click', () => renderPlacementTestView('quick'));
+    document.getElementById('ptStdBtn').addEventListener('click', () => renderPlacementTestView('standard'));
+    document.getElementById('ptDeepBtn').addEventListener('click', () => renderPlacementTestView('deep'));
     document.getElementById('ptFullBtn').addEventListener('click', () => renderPlacementTestView('full'));
     document.getElementById('ptBackBtn').addEventListener('click', renderDashboard);
+    main.querySelectorAll('[data-pt-speak]').forEach(btn => {
+      btn.addEventListener('click', () => speakFi(btn.dataset.ptSpeak, btn));
+    });
 
+    const countLbl = document.getElementById('ptCountLbl');
     main.querySelectorAll('.pt-opt-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const qid = parseInt(btn.dataset.qid, 10);
         userAns[qid] = btn.dataset.opt;
         main.querySelectorAll(`.pt-opt-btn[data-qid="${qid}"]`).forEach(b => b.classList.remove('selected'));
         btn.classList.add('selected');
+        if (countLbl) countLbl.textContent = `Đã chọn: ${Object.keys(userAns).length} / ${picked.length} câu`;
       });
     });
 
     document.getElementById('ptSubmitBtn').addEventListener('click', () => {
       let totalCorrect = 0;
       const stageStats = { 1: [0, 0], 2: [0, 0], 3: [0, 0], 4: [0, 0], 5: [0, 0], 6: [0, 0] };
+      const skillStats = { grammar: [0, 0], vocab: [0, 0], spoken: [0, 0] };
       picked.forEach(q => {
+        const sk = q.skill || 'grammar';
         stageStats[q.stage][1]++;
+        if (skillStats[sk]) skillStats[sk][1]++;
         const pick = userAns[q.id];
         const ok = pick === q.answer;
-        if (ok) { totalCorrect++; stageStats[q.stage][0]++; }
+        if (ok) {
+          totalCorrect++;
+          stageStats[q.stage][0]++;
+          if (skillStats[sk]) skillStats[sk][0]++;
+        }
         main.querySelectorAll(`.pt-opt-btn[data-qid="${q.id}"]`).forEach(b => {
           b.disabled = true;
           b.classList.remove('selected');
@@ -1558,13 +1593,42 @@
       const colors = { 1: '#2563EB', 2: '#0284C7', 3: '#16A34A', 4: '#EA580C', 5: '#1E40AF', 6: '#7C3AED' };
       const cefrs = { 1: 'A1', 2: 'A2', 3: 'B1', 4: 'B2', 5: 'C1', 6: 'C2' };
 
+      // Find weakest skill for actionable tip
+      const skillEntries = ['grammar', 'vocab', 'spoken'].map(k => {
+        const [c, t] = skillStats[k];
+        return { k, c, t, r: t ? c / t : 1 };
+      }).sort((a, b) => a.r - b.r);
+      const weak = skillEntries[0];
+      const weakTip = weak.k === 'grammar'
+        ? 'Gợi ý: Ưu tiên đọc thẻ Ngữ pháp & làm Bài tập A–D (hoặc tra bảng 12 Thì) trước.'
+        : weak.k === 'vocab'
+          ? 'Gợi ý: Ưu tiên quẹt thẻ 3 phút mỗi ngày & học mục Từ vựng cốt lõi trước.'
+          : 'Gợi ý: Ưu tiên luyện Hội thoại đóng vai, Nghe rảnh tay & Tủ công sở 3 giây!';
+
       recordStudyActivity();
       playTone('done');
       const resBox = document.getElementById('ptResultBox');
       resBox.innerHTML = `
         <section class="card card-green">
           <h2 style="margin:0 0 6px;">Kết quả: ${totalCorrect} / ${picked.length} (${Math.round(pct * 100)}%) — Gợi ý: ${rec.lbl}</h2>
-          <p style="margin:0 0 8px;font-size:13.5px;color:var(--muted);">Biểu đồ điểm theo từng cấp độ CEFR (xem bên dưới từng câu để đọc giải thích chi tiết):</p>
+          <p style="margin:0 0 12px;font-size:13.5px;color:var(--muted);">Bản đồ <strong>3 kỹ năng</strong> &amp; <strong>6 cấp độ CEFR</strong> (cuộn xuống xem giải thích chi tiết từng câu):</p>
+          <div class="pt-skills-grid">
+            ${['grammar', 'vocab', 'spoken'].map(k => {
+              const sm = skillMeta[k];
+              const [c, t] = skillStats[k];
+              const p = t ? Math.round((c / t) * 100) : 0;
+              return `
+                <div class="pt-skill-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13.5px;margin-bottom:6px;">
+                    <span>${sm.ico} ${sm.lbl}</span>
+                    <span style="color:${sm.color};">${c}/${t} (${p}%)</span>
+                  </div>
+                  <div class="cefr-bar-track"><div class="cefr-bar-fill" style="width:${p}%;background:${sm.color};"></div></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="feedback-box ok" style="margin:10px 0 14px;">💡 <strong>Trọng tâm nên ưu tiên: ${skillMeta[weak.k].lbl}.</strong> ${weakTip}</div>
           <div class="cefr-bars">
             ${[1, 2, 3, 4, 5, 6].map(s => {
               const [c, t] = stageStats[s];
