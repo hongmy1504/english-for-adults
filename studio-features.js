@@ -31,6 +31,144 @@
     return window.ENGLISH_FUNDAMENTALS_REF || { sheets: [] };
   }
 
+  function visualPackData() {
+    return window.ENGLISH_VISUAL_PACK || { quotes: [], memes: [], signs: [] };
+  }
+
+  function openImgLightbox(src, caption) {
+    const old = document.getElementById('vpLightbox');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'vpLightbox';
+    wrap.className = 'vp-lightbox';
+    wrap.innerHTML = `
+      <div class="vp-lightbox-inner" role="dialog" aria-modal="true">
+        <button type="button" class="vp-lb-close" id="vpLbClose" aria-label="Đóng">✕</button>
+        <img src="${esc(src)}" alt="${esc(caption || 'Coursebook image')}">
+        ${caption ? `<div class="vp-lb-cap">${esc(caption)}</div>` : ''}
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+    wrap.addEventListener('click', (ev) => { if (ev.target === wrap) close(); });
+    wrap.querySelector('#vpLbClose').addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+  }
+
+  function renderVisualPackHtml(catKey, opts) {
+    opts = opts || {};
+    const pack = visualPackData();
+    const allGroups = pack[catKey] || [];
+    const q = String(opts.query || '').trim().toLowerCase();
+    const filtered = q
+      ? allGroups.filter((g) => (g.notes || []).some((n) => `${n.term} ${n.vi}`.toLowerCase().includes(q)))
+      : allGroups;
+    const limit = opts.limit || 8;
+    const shown = opts.showAll ? filtered : filtered.slice(0, limit);
+    const remaining = Math.max(0, filtered.length - shown.length);
+
+    if (!filtered.length) {
+      return `<div class="card" style="text-align:center;padding:24px;color:var(--muted);">${tr('Không tìm thấy cụm hình nào khớp từ khóa.', 'No matching image groups found.')}</div>`;
+    }
+
+    return `
+      <div class="vp-groups-list">
+        ${shown.map((g) => `
+          <article class="vp-group-card">
+            <div class="vp-group-head">
+              <span class="badge">${tr('Cụm', 'Set')} #${g.g}</span>
+              <span class="vp-img-count">${(g.imgs || []).length} ${tr('hình', 'imgs')} · ${(g.notes || []).length} ${tr('ghi chú từ vựng', 'notes')}</span>
+            </div>
+            <div class="vp-img-grid ${catKey === 'signs' ? 'signs' : ''}">
+              ${(g.imgs || []).map((src, ii) => `
+                <button type="button" class="vp-img-btn" data-zoom="${esc(src)}" data-zoom-cap="${esc(`${catKey.toUpperCase()} · Set #${g.g} (#${ii + 1})`)}">
+                  <img src="${esc(src)}" alt="${esc(catKey)} ${g.g}-${ii + 1}" loading="lazy">
+                </button>
+              `).join('')}
+            </div>
+            ${(g.notes || []).length ? `
+              <div class="vp-notes-list">
+                ${g.notes.map((n) => n.term
+                  ? `<div class="vp-note-chip">
+                       <button type="button" class="vp-note-speak" data-speak="${esc(n.term)}" title="Listen">🔊</button>
+                       <strong>${esc(n.term)}:</strong> <span class="vi-only">${esc(n.vi)}</span>
+                     </div>`
+                  : `<div class="vp-note-chip plain"><span class="vi-only">💡 ${esc(n.vi)}</span></div>`
+                ).join('')}
+              </div>` : ''}
+          </article>
+        `).join('')}
+      </div>
+      ${remaining > 0 ? `
+        <div class="vp-more-row">
+          <button type="button" class="btn btn-primary" data-vp-more="1">${tr(`Xem thêm (${remaining} cụm nữa)`, `Load more (${remaining} left)`)}</button>
+          <button type="button" class="btn" data-vp-all="1">${tr(`Hiện tất cả (${filtered.length} cụm)`, `Show all (${filtered.length})`)}</button>
+        </div>` : ''}
+    `;
+  }
+
+  function renderVisualPackView(panel, hooks, initialCat) {
+    stopAutoPlayer();
+    hooks.stopAudio();
+    document.body.classList.add('home-mode');
+    const pack = visualPackData();
+    const countImgs = (k) => (pack[k] || []).reduce((acc, g) => acc + ((g.imgs || []).length), 0);
+    let activeCat = (initialCat && pack[initialCat]) ? initialCat : 'quotes';
+    let query = '';
+    let limit = 8;
+    let showAll = false;
+
+    const meta = {
+      quotes: { ico: '💬', vi: `${countImgs('quotes')} Quotes gốc`, en: `${countImgs('quotes')} Quotes`, descVi: 'Bộ 108 hình trích dẫn truyền cảm hứng gốc từ giáo trình kèm từ vựng giải thích — bấm vào hình để phóng to nét căng!', descEn: 'Original inspiring quote cards from the coursebook with vocabulary notes — tap any image to zoom.' },
+      memes:  { ico: '🎭', vi: `${countImgs('memes')} Memes gốc`,  en: `${countImgs('memes')} Memes`,  descVi: 'Bộ 99 hình Meme hài hước gốc giúp học tiếng Anh đời thường cực dễ nhớ — bấm hình để phóng to!', descEn: 'Original humorous memes from the coursebook to learn real spoken English naturally.' },
+      signs:  { ico: '🚧', vi: `${countImgs('signs')} Biển báo gốc`, en: `${countImgs('signs')} Signs`, descVi: 'Bộ 100 hình biển báo, biển hiệu nơi công cộng thực tế gốc từ giáo trình kèm từ vựng từng cụm!', descEn: 'Original real-world public signs from the coursebook with vocabulary explanations.' }
+    };
+
+    function draw() {
+      const m = meta[activeCat] || meta.quotes;
+      panel.innerHTML = `
+        <div class="studio-wrap">
+          <div class="card card-blue">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div style="min-width:0;flex:1;">
+                <h2 style="margin:0 0 4px;">${esc(m.ico)} ${tr('Thư viện Hình Gốc Giáo Trình (307 hình)', 'Original Coursebook Visual Library (307)')}</h2>
+                <p style="margin:0;color:var(--muted);font-size:13.5px;">${esc(tr(m.descVi, m.descEn))}</p>
+              </div>
+              <button type="button" class="btn btn-sm" id="vpBackBtn">${bi('← Trang chủ', 'Home')}</button>
+            </div>
+            <div class="vp-tabs">
+              ${['quotes', 'memes', 'signs'].map((k) => `
+                <button type="button" class="vp-tab ${k === activeCat ? 'active' : ''}" data-vpcat="${k}">${meta[k].ico} ${esc(tr(meta[k].vi, meta[k].en))}</button>
+              `).join('')}
+            </div>
+            <input type="search" id="vpSearchInp" class="vocab-search" style="margin-top:10px;width:100%;" placeholder="${tr('Tìm từ vựng trong ghi chú (vd: smile, wallet, pedestrian, leash)...', 'Search notes (e.g. smile, wallet, pedestrian)...')}" value="${esc(query)}">
+          </div>
+          <div id="vpGalleryBody">${renderVisualPackHtml(activeCat, { query, limit, showAll })}</div>
+        </div>
+      `;
+
+      document.getElementById('vpBackBtn').addEventListener('click', hooks.onBack);
+      panel.querySelectorAll('[data-vpcat]').forEach((b) => b.addEventListener('click', () => {
+        activeCat = b.dataset.vpcat; query = ''; limit = 8; showAll = false; draw();
+      }));
+      const si = document.getElementById('vpSearchInp');
+      if (si) si.addEventListener('input', () => {
+        query = si.value; limit = 8; showAll = false; draw();
+        const nf = document.getElementById('vpSearchInp');
+        if (nf) { nf.focus(); nf.setSelectionRange(nf.value.length, nf.value.length); }
+      });
+      panel.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => openImgLightbox(b.dataset.zoom, b.dataset.zoomCap)));
+      panel.querySelectorAll('[data-speak]').forEach((b) => b.addEventListener('click', () => hooks.speak(b.dataset.speak, b)));
+      const mb = panel.querySelector('[data-vp-more]');
+      if (mb) mb.addEventListener('click', () => { limit += 10; draw(); });
+      const ab = panel.querySelector('[data-vp-all]');
+      if (ab) ab.addEventListener('click', () => { showAll = true; draw(); });
+    }
+
+    draw();
+  }
+
   function isEn() {
     return !!(window.EFA_LANG && window.EFA_LANG.isEn());
   }
@@ -1156,6 +1294,9 @@
     renderIpaView,
     renderGrammarRefView,
     renderStoriesView,
-    renderFundamentalsRefView
+    renderFundamentalsRefView,
+    renderVisualPackView,
+    renderVisualPackHtml,
+    openImgLightbox
   };
 })();

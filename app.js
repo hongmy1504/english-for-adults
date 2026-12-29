@@ -1326,6 +1326,7 @@
           <button class="home-tool-tile" id="openAudioBtn" type="button"><span>🎧</span><strong>${bi('Nghe rảnh tay', 'Audio Player')}</strong></button>
           <button class="home-tool-tile" id="openPlacementBtn" type="button"><span>🎯</span><strong>${bi('Test trình độ', 'Placement Test')}</strong></button>
           <button class="home-tool-tile" id="openFundamentalsBtn" type="button"><span>📋</span><strong>${bi('Sổ tay 4 tờ', 'Quick Ref')}</strong></button>
+          <button class="home-tool-tile" id="openVisualPackBtn" type="button"><span>🖼️</span><strong>${bi('307 Quotes · Memes · Signs', '307 Visuals')}</strong></button>
           <button class="home-tool-tile" id="openIpaBtn" type="button"><span>🗣️</span><strong>${bi('44 âm IPA', 'IPA Chart')}</strong></button>
           <button class="home-tool-tile" id="openGrammarRefBtn" type="button"><span>⚡</span><strong>${bi('12 Thì & Bất quy tắc', 'Tenses & Verbs')}</strong></button>
           <button class="home-tool-tile" id="openStoriesBtn" type="button"><span>📖</span><strong>${bi('Truyện song ngữ (20)', '20 Stories')}</strong></button>
@@ -1450,6 +1451,11 @@
     const fnBtn = document.getElementById('openFundamentalsBtn');
     if (fnBtn && window.EFA_STUDIO && window.EFA_STUDIO.renderFundamentalsRefView) fnBtn.addEventListener('click', () => {
       activeViewFn = () => window.EFA_STUDIO.renderFundamentalsRefView(document.getElementById('mainContent'), makeStudioHooks());
+      activeViewFn();
+    });
+    const vpBtn = document.getElementById('openVisualPackBtn');
+    if (vpBtn && window.EFA_STUDIO && window.EFA_STUDIO.renderVisualPackView) vpBtn.addEventListener('click', () => {
+      activeViewFn = () => window.EFA_STUDIO.renderVisualPackView(document.getElementById('mainContent'), makeStudioHooks(), 'quotes');
       activeViewFn();
     });
     document.getElementById('openPlacementBtn').addEventListener('click', () => {
@@ -2167,6 +2173,28 @@
       });
     }
 
+    const origPackMap = {
+      99:  { key: 'signs',  title: '🚧 100 Biển báo gốc (Coursebook)', btn: '🖼️ Xem trọn bộ 100 Biển báo gốc + Từ vựng', heading: '🚧 100 Biển báo, Biển hiệu Nơi Công cộng (Hình gốc giáo trình)' },
+      113: { key: 'memes',  title: '🎭 99 Memes gốc (Coursebook)',     btn: '🖼️ Xem trọn bộ 99 Memes gốc + Từ vựng',    heading: '🎭 99 Câu Chế Hài Hước (Hình gốc giáo trình)' },
+      114: { key: 'quotes', title: '💬 108 Quotes gốc (Coursebook)',   btn: '🖼️ Xem trọn bộ 108 Quotes gốc + Từ vựng',  heading: '💬 108 Câu Trích Dẫn Truyền Cảm Hứng (Hình gốc giáo trình)' }
+    };
+    const origPack = origPackMap[u.id] || null;
+    if (origPack && window.EFA_STUDIO && window.EFA_STUDIO.renderVisualPackHtml) {
+      slides.unshift({
+        shortTitle: origPack.title,
+        tone: 'tone-orange',
+        rawText: '',
+        html: `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h2 style="margin:0;">${esc(origPack.heading)}</h2>
+            <button type="button" class="btn btn-sm btn-primary" data-open-full-vp="${origPack.key}">${bi('🔍 Mở toàn màn hình', 'Full Gallery')}</button>
+          </div>
+          <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">${tr('Bấm vào từng hình để phóng to nét căng · Bấm 🔊 cạnh từ vựng để nghe phát âm!', 'Tap any image to zoom at full sharpness · Tap 🔊 beside any term to listen!')}</p>
+          <div id="unitVpInline">${window.EFA_STUDIO.renderVisualPackHtml(origPack.key, { limit: 6, showAll: false })}</div>
+        `
+      });
+    }
+
     if (u.id === 99) {
       const signWords = (u.coreVocab || []).filter(v => !!renderPublicSignSvg(v.word));
       if (signWords.length) {
@@ -2287,6 +2315,14 @@
         <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
           <button type="button" class="btn btn-sm btn-primary" id="toggleLearnModeBtn">${bi('🃏 Học từng thẻ', 'Step Cards')}</button>
         </div>
+        ${origPack && window.EFA_STUDIO && window.EFA_STUDIO.renderVisualPackHtml ? `
+        <section class="card card-orange">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+            <h2 style="margin:0;">${esc(origPack.heading)}</h2>
+            <button type="button" class="btn btn-sm btn-primary" data-open-full-vp="${origPack.key}">${bi('🔍 Mở toàn màn hình', 'Full Gallery')}</button>
+          </div>
+          <div id="unitVpInline">${window.EFA_STUDIO.renderVisualPackHtml(origPack.key, { limit: 6, showAll: false })}</div>
+        </section>` : ''}
         <section class="card card-blue" id="learnSecObj">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
             <h2 style="margin:0;">1. Mục tiêu &amp; Khởi động ôn bài</h2>
@@ -2342,10 +2378,11 @@
         learnCardIdx = si;
         renderLearnTab(panel, u);
       } else {
-        const gStart = 1;
-        const gEnd = grammarChunks.length;
+        const gStart = origPack ? 2 : 1;
+        const gEnd = gStart + grammarChunks.length - 1;
         let targetEl = null;
-        if (si === 0) targetEl = document.getElementById('learnSecObj');
+        if (origPack && si === 0) targetEl = document.getElementById('unitVpInline');
+        else if (si === (origPack ? 1 : 0)) targetEl = document.getElementById('learnSecObj');
         else if (si >= gStart && si <= gEnd) {
           targetEl = document.getElementById(`gacc_${si - gStart}`);
           if (targetEl) targetEl.open = true;
@@ -2353,6 +2390,40 @@
         else if (u.id === 99 && slides[si] && slides[si].shortTitle.includes('Biển báo')) targetEl = document.getElementById('signGalleryCard');
         else targetEl = document.getElementById('learnSecPitfalls');
         if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }));
+    const bindInlineVp = (root, catKey) => {
+      let curLim = 6;
+      const rebind = () => {
+        root.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => {
+          if (window.EFA_STUDIO && window.EFA_STUDIO.openImgLightbox) window.EFA_STUDIO.openImgLightbox(b.dataset.zoom, b.dataset.zoomCap);
+        }));
+        root.querySelectorAll('[data-speak]').forEach(b => b.addEventListener('click', () => speakFi(b.dataset.speak, b)));
+        const mb = root.querySelector('[data-vp-more]');
+        if (mb) mb.addEventListener('click', () => {
+          curLim += 10;
+          root.innerHTML = window.EFA_STUDIO.renderVisualPackHtml(catKey, { limit: curLim, showAll: false });
+          rebind();
+        });
+        const ab = root.querySelector('[data-vp-all]');
+        if (ab) ab.addEventListener('click', () => {
+          root.innerHTML = window.EFA_STUDIO.renderVisualPackHtml(catKey, { showAll: true });
+          rebind();
+        });
+      };
+      rebind();
+    };
+    const inlineVpEl = document.getElementById('unitVpInline');
+    if (inlineVpEl && origPack) bindInlineVp(inlineVpEl, origPack.key);
+    panel.querySelectorAll('[data-open-full-vp]').forEach(b => b.addEventListener('click', () => {
+      if (window.EFA_STUDIO && window.EFA_STUDIO.renderVisualPackView) {
+        activeViewFn = () => window.EFA_STUDIO.renderVisualPackView(document.getElementById('mainContent'), {
+          onBack: () => openUnit(u.id, 'learn'),
+          stopAudio: () => { stopSpeaking(); stopRecording(); },
+          speak: (t, btn) => speakFi(t, btn),
+          playTone
+        }, b.dataset.openFullVp);
+        activeViewFn();
       }
     }));
 
@@ -2442,7 +2513,19 @@
       </div>
     ` : '';
 
+    const vpTabMap = {
+      99:  { key: 'signs',  label: '🖼️ Xem trọn bộ 100 Biển báo gốc + Từ vựng' },
+      113: { key: 'memes',  label: '🖼️ Xem trọn bộ 99 Memes gốc + Từ vựng' },
+      114: { key: 'quotes', label: '🖼️ Xem trọn bộ 108 Quotes gốc + Từ vựng' }
+    };
+    const vpBanner = vpTabMap[u.id] ? `
+      <div class="vp-vocab-banner">
+        <span>${tr('Bài này có bộ <strong>hình ảnh gốc kèm từ vựng</strong> trích thẳng từ sách 545 trang!', 'This unit includes the <strong>original coursebook visual pack</strong> with vocab notes!')}</span>
+        <button type="button" class="btn btn-sm btn-orange" id="openUnitVpFromVocab">${vpTabMap[u.id].label}</button>
+      </div>` : '';
+
     panel.innerHTML = `
+      ${vpBanner}
       <div class="vocab-toolbar">
         <div class="filter-pills">
           ${[
@@ -2535,6 +2618,18 @@
 
     const vcBtn = document.getElementById('toggleVocabCompactBtn');
     if (vcBtn) vcBtn.addEventListener('click', () => { vocabCompactMode = !vocabCompactMode; renderVocabTab(panel, u); });
+    const uvpb = document.getElementById('openUnitVpFromVocab');
+    if (uvpb && vpTabMap[u.id] && window.EFA_STUDIO && window.EFA_STUDIO.renderVisualPackView) {
+      uvpb.addEventListener('click', () => {
+        activeViewFn = () => window.EFA_STUDIO.renderVisualPackView(document.getElementById('mainContent'), {
+          onBack: () => openUnit(u.id, 'vocab'),
+          stopAudio: () => { stopSpeaking(); stopRecording(); },
+          speak: (t, btn) => speakFi(t, btn),
+          playTone
+        }, vpTabMap[u.id].key);
+        activeViewFn();
+      });
+    }
     const vmBtn = document.getElementById('toggleVocabMapBtn');
     const vmBox = document.getElementById('vocabMapChips');
     if (vmBtn && vmBox) vmBtn.addEventListener('click', () => {
