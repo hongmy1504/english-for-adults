@@ -24,6 +24,7 @@
     ttsEngine: 'online-us',
     sfxEnabled: true,
     darkMode: false,
+    langMode: 'vi',
     streak: 0,
     lastStudyDate: '',
     dismissedVoiceBanner: false
@@ -33,6 +34,7 @@
   let activeStageFilter = 1;
   let homeFilter = 'all';
   let currentUnit = null;
+  let activeViewFn = null;
   let currentTab = 'learn';
   let currentGame = 'flashcards';
   let vocabCatFilter = 'all';
@@ -89,6 +91,84 @@
     clearTimeout(showToast._t);
     showToast._t = setTimeout(() => el.classList.add('hidden'), 2000);
   }
+
+  /* ================= International / Bilingual Mode & Free EN Dictionary ================= */
+  function isEn() { return state.langMode === 'en'; }
+  function tr(vi, en) { return isEn() ? en : vi; }
+
+  const EN_DEF_CACHE = (() => {
+    try { return JSON.parse(sessionStorage.getItem('efa_endef_cache_v1') || '{}'); } catch (_) { return {}; }
+  })();
+  function saveEnDefCache() {
+    try { sessionStorage.setItem('efa_endef_cache_v1', JSON.stringify(EN_DEF_CACHE)); } catch (_) {}
+  }
+
+  function cleanDictWord(raw) {
+    return String(raw || '')
+      .replace(/\*\*/g, '')
+      .replace(/\*/g, '')
+      .replace(/\/[^/]*\//g, '')
+      .replace(/\([^)]*\)/g, '')
+      .split(/[\/,;–—]/)[0]
+      .replace(/^(to|a|an|the)\s+/i, '')
+      .replace(/[?!.:'"]/g, '')
+      .trim()
+      .toLowerCase();
+  }
+
+  function translateUrl(text) {
+    const clean = cleanForSpeech(text || '').slice(0, 600);
+    return 'https://translate.google.com/?sl=en&tl=auto&text=' + encodeURIComponent(clean) + '&op=translate';
+  }
+
+  async function lookupEnglishDef(rawWord) {
+    const key = cleanDictWord(rawWord);
+    if (!key) return null;
+    if (Object.prototype.hasOwnProperty.call(EN_DEF_CACHE, key)) {
+      return EN_DEF_CACHE[key] === 'none' ? null : EN_DEF_CACHE[key];
+    }
+    try {
+      const res = await fetch('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(key));
+      if (!res.ok) {
+        EN_DEF_CACHE[key] = 'none';
+        saveEnDefCache();
+        return null;
+      }
+      const data = await res.json();
+      const entry = Array.isArray(data) ? data[0] : null;
+      const meaning = entry && Array.isArray(entry.meanings) ? entry.meanings[0] : null;
+      const defObj = meaning && Array.isArray(meaning.definitions) ? meaning.definitions[0] : null;
+      if (!defObj || !defObj.definition) {
+        EN_DEF_CACHE[key] = 'none';
+        saveEnDefCache();
+        return null;
+      }
+      const phonetic = (entry && entry.phonetic) || ((entry && entry.phonetics || []).find(p => p && p.text) || {}).text || '';
+      const out = { pos: (meaning && meaning.partOfSpeech) || '', def: defObj.definition, phonetic };
+      EN_DEF_CACHE[key] = out;
+      saveEnDefCache();
+      return out;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function loadDefIntoBox(word, boxEl, btnEl) {
+    if (!boxEl) return;
+    boxEl.classList.remove('hidden');
+    boxEl.innerHTML = `<span style="color:var(--muted);">Looking up English definition&hellip;</span>`;
+    if (btnEl) btnEl.disabled = true;
+    const res = await lookupEnglishDef(word);
+    if (btnEl) btnEl.disabled = false;
+    if (!document.body.contains(boxEl)) return;
+    if (res && res.def) {
+      boxEl.innerHTML = `${res.pos ? `<span class="en-def-pos">(${esc(res.pos)})</span>` : ''}${esc(res.def)}`;
+    } else {
+      boxEl.innerHTML = `<span style="color:var(--muted);">Phrase/expression — read the example sentence or tap <strong>🌐 Translate</strong>.</span>`;
+    }
+  }
+
+  window.EFA_LANG = { isEn, tr, lookupEnglishDef, loadDefIntoBox, translateUrl };
 
   function stripMd(str) {
     return String(str || '').replace(/\*\*/g, '').replace(/\*/g, '').trim();
@@ -1115,10 +1195,37 @@
       b.classList.remove('btn-orange');
       b.classList.add('btn-green');
     } else {
-      b.textContent = '👑 Nâng cấp PRO';
+      b.textContent = tr('👑 Nâng cấp PRO', '👑 Upgrade PRO');
       b.classList.remove('btn-green');
       b.classList.add('btn-orange');
     }
+  }
+
+  function applyLangUi() {
+    const en = isEn();
+    document.body.classList.toggle('en-only', en);
+    document.documentElement.lang = en ? 'en' : 'vi';
+    const lt = document.getElementById('langToggle');
+    if (lt) {
+      lt.textContent = en ? '🇬🇧 EN' : '🇻🇳 VI';
+      lt.title = en
+        ? 'English-Only Mode ON — click to show Vietnamese'
+        : 'Bật/tắt song ngữ Việt (VI / English Only)';
+    }
+    const gs = document.getElementById('globalSearch');
+    if (gs) {
+      gs.placeholder = tr(
+        'Tìm trong 140 bài hoặc 9.401 từ (vd: phrasal, passive, BLUF, mitigate)...',
+        'Search 140 units or 9,401 words (e.g. phrasal, passive, BLUF, mitigate)...'
+      );
+    }
+    const brandSmall = document.querySelector('.brand-text small');
+    if (brandSmall) {
+      brandSmall.textContent = tr('140 Units · A1–C2 · 9,401 Từ', '140 Units · A1–C2 · 9,401 Words');
+    }
+    const pwaB = document.getElementById('pwaInstallBtn');
+    if (pwaB) pwaB.textContent = tr('📲 Cài App', '📲 Install App');
+    syncProBtn();
   }
 
   function renderUnitList() {
@@ -1238,6 +1345,7 @@
     stopSpeaking();
     stopRecording();
     currentUnit = null;
+    activeViewFn = null;
     document.body.classList.add('home-mode');
     renderUnitList();
     const main = document.getElementById('mainContent');
@@ -1267,44 +1375,47 @@
           <h1>📚 English for Adults</h1>
           <span class="cozy-cefr-pill">A1 → C2</span>
         </div>
-        <p class="cozy-tagline">Chọn cấp độ, chạm một thẻ bài — học nhẹ nhàng từng bước nhỏ mỗi ngày.</p>
+        <p class="cozy-tagline">${tr('Chọn cấp độ, chạm một thẻ bài — học nhẹ nhàng từng bước nhỏ mỗi ngày.', 'Pick your level, tap a unit card — learn step by step every day.')}</p>
         <div class="cozy-tools-row">
-          <button class="btn btn-primary" id="resumeBtn">▶ ${doneCount > 0 ? 'Tiếp tục' : 'Bắt đầu'} Unit ${lastU.id}</button>
-          <button class="btn btn-orange" id="openSwipeBtn">👆 Quẹt 3 phút${(window.EFA_STUDIO && window.EFA_STUDIO.getSrsStats().dueCount > 0) ? ` (${window.EFA_STUDIO.getSrsStats().dueCount})` : ''}</button>
-          <button class="btn" id="openAudioBtn">🎧 Nghe rảnh tay</button>
-          <button class="btn btn-green" id="openPlacementBtn">🎯 Test trình độ</button>
-          ${state.streak > 0 ? `<span class="streak-pill">🔥 ${state.streak} ngày</span>` : ''}
+          <button class="btn btn-primary" id="resumeBtn">▶ ${doneCount > 0 ? tr('Tiếp tục', 'Resume') : tr('Bắt đầu', 'Start')} Unit ${lastU.id}</button>
+          <button class="btn btn-orange" id="openSwipeBtn">${tr('👆 Quẹt 3 phút', '👆 3-Min Swipe')}${(window.EFA_STUDIO && window.EFA_STUDIO.getSrsStats().dueCount > 0) ? ` (${window.EFA_STUDIO.getSrsStats().dueCount})` : ''}</button>
+          <button class="btn" id="openAudioBtn">${tr('🎧 Nghe rảnh tay', '🎧 Audio Player')}</button>
+          <button class="btn btn-green" id="openPlacementBtn">${tr('🎯 Test trình độ', '🎯 Placement Test')}</button>
+          ${state.streak > 0 ? `<span class="streak-pill">🔥 ${state.streak} ${tr('ngày', 'days')}</span>` : ''}
         </div>
         <div class="cozy-tools-row" style="margin-top:-4px;">
-          <button class="btn btn-sm" id="openIpaBtn">🗣️ 44 âm IPA</button>
-          <button class="btn btn-sm" id="openGrammarRefBtn">⚡ 12 Thì &amp; Bất quy tắc</button>
-          <button class="btn btn-sm" id="openStoriesBtn">📖 Truyện song ngữ</button>
-          <button class="btn btn-sm" id="openCheatsheetBtn">⚡ Tủ công sở 3s</button>
-          <button class="btn btn-sm" id="openPitfallBtn">🩺 695 lỗi Vietlish</button>
-          <button class="btn btn-sm" id="openCertBtn">🏆 Chứng nhận</button>
+          <button class="btn btn-sm" id="openIpaBtn">${tr('🗣️ 44 âm IPA', '🗣️ 44 IPA Sounds')}</button>
+          <button class="btn btn-sm" id="openGrammarRefBtn">${tr('⚡ 12 Thì &amp; Bất quy tắc', '⚡ 12 Tenses &amp; Verbs')}</button>
+          <button class="btn btn-sm" id="openStoriesBtn">${tr('📖 Truyện song ngữ', '📖 Short Stories')}</button>
+          <button class="btn btn-sm" id="openCheatsheetBtn">${tr('⚡ Tủ công sở 3s', '⚡ 3s Phrasebook')}</button>
+          <button class="btn btn-sm" id="openPitfallBtn">${tr('🩺 695 lỗi Vietlish', '🩺 695 Common Traps')}</button>
+          <button class="btn btn-sm" id="openCertBtn">${tr('🏆 Chứng nhận', '🏆 Certificates')}</button>
         </div>
         <div class="cozy-mini-stats">
-          <span class="mini-stat-pill">Đã xong <strong>${doneCount}/${CATALOG.totalUnits}</strong> bài (${pct}%)</span>
-          <span class="mini-stat-pill">Đã thuộc <strong>${masteredCount.toLocaleString()}</strong> / ${CATALOG.totalWords.toLocaleString()} từ</span>
+          <span class="mini-stat-pill">${tr('Đã xong', 'Done')} <strong>${doneCount}/${CATALOG.totalUnits}</strong> ${tr('bài', 'units')} (${pct}%)</span>
+          <span class="mini-stat-pill">${tr('Đã thuộc', 'Mastered')} <strong>${masteredCount.toLocaleString()}</strong> / ${CATALOG.totalWords.toLocaleString()} ${tr('từ', 'words')}</span>
         </div>
         ${(window.EFA_PRO && !isPro && window.EFA_CONFIG) ? `
           <div>
             <div class="cozy-sale-pill">
-              <span>🎁 <strong>${(window.EFA_CONFIG.FREE_UNITS || []).length} bài học thử miễn phí</strong> · Mở khóa trọn bộ 140 bài + 12 PDF chỉ từ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ/năm</strong> hoặc <strong>${Number(window.EFA_CONFIG.LIFETIME_PRICE_VND || 499000).toLocaleString('vi-VN')}đ trọn đời</strong></span>
-              <button type="button" class="btn btn-sm btn-orange" id="heroUpgradeBtn">👑 Mở khóa PRO</button>
+              <span>${isEn()
+                ? `🎁 <strong>${(window.EFA_CONFIG.FREE_UNITS || []).length} free units</strong> · Unlock all 140 units + 12 PDFs from <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ/yr</strong> or <strong>${Number(window.EFA_CONFIG.LIFETIME_PRICE_VND || 499000).toLocaleString('vi-VN')}đ lifetime</strong>`
+                : `🎁 <strong>${(window.EFA_CONFIG.FREE_UNITS || []).length} bài học thử miễn phí</strong> · Mở khóa trọn bộ 140 bài + 12 PDF chỉ từ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ/năm</strong> hoặc <strong>${Number(window.EFA_CONFIG.LIFETIME_PRICE_VND || 499000).toLocaleString('vi-VN')}đ trọn đời</strong>`
+              }</span>
+              <button type="button" class="btn btn-sm btn-orange" id="heroUpgradeBtn">${tr('👑 Mở khóa PRO', '👑 Unlock PRO')}</button>
             </div>
           </div>
         ` : (window.EFA_CONFIG && window.EFA_CONFIG.PDF_BUNDLE_URL ? `
           <div>
             <div class="cozy-sale-pill">
-              <span>👑 <strong>Tài khoản PRO đang hoạt động!</strong> Trọn bộ 140 bài &amp; 12 cuốn PDF đã mở sẵn.</span>
-              <a href="${esc(window.EFA_CONFIG.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-sm btn-green">📥 Tải 12 Sách PDF</a>
+              <span>${tr('👑 <strong>Tài khoản PRO đang hoạt động!</strong> Trọn bộ 140 bài &amp; 12 cuốn PDF đã mở sẵn.', '👑 <strong>PRO Active!</strong> All 140 units &amp; 12 PDFs are unlocked.')}</span>
+              <a href="${esc(window.EFA_CONFIG.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-sm btn-green">${tr('📥 Tải 12 Sách PDF', '📥 Download 12 PDFs')}</a>
             </div>
           </div>
         ` : '')}
       </section>
 
-      <nav class="level-pills-row" aria-label="Chọn trình độ">
+      <nav class="level-pills-row" aria-label="Select level">
         ${CATALOG.stages.map(s => `
           <button type="button" class="level-pill ${s.num === activeStage.num ? 'active' : ''}" data-pick-stage="${s.num}">
             <span class="stars">${starLabels[s.num] || '⭐'}</span>
@@ -1316,14 +1427,14 @@
       <div class="level-meta-bar">
         <div>
           <div class="level-meta-title">${esc(activeStage.title)} <span class="badge">${esc(activeStage.cefr)}</span></div>
-          <div class="level-meta-sub">Units ${activeStage.firstUnit}–${activeStage.lastUnit} · ${stageDone}/${stageUnits.length} đã hoàn thành · ${esc(activeStage.desc)}</div>
+          <div class="level-meta-sub">Units ${activeStage.firstUnit}–${activeStage.lastUnit} · ${stageDone}/${stageUnits.length} ${tr('đã hoàn thành', 'completed')} · ${esc(tr(activeStage.desc, activeStage.title))}</div>
         </div>
         <div class="cute-filter-row">
           ${[
-            ['all', 'Tất cả'],
-            ['free', '🎁 Miễn phí'],
-            ['fav', '❤️ Yêu thích'],
-            ['done', '✓ Đã xong']
+            ['all', tr('Tất cả', 'All')],
+            ['free', tr('🎁 Miễn phí', '🎁 Free')],
+            ['fav', tr('❤️ Yêu thích', '❤️ Favorites')],
+            ['done', tr('✓ Đã xong', '✓ Done')]
           ].map(([k, lbl]) => `<button type="button" class="cute-filter-btn ${homeFilter === k ? 'active' : ''}" data-hfilter="${k}">${lbl}</button>`).join('')}
         </div>
       </div>
@@ -1331,7 +1442,7 @@
       ${filteredUnits.length === 0 ? `
         <div class="card" style="text-align:center;padding:36px 20px;">
           <div style="font-size:38px;margin-bottom:8px;">🌤️</div>
-          <p style="margin:0;color:var(--muted);">Chưa có bài học nào trong mục lọc này. Bấm <strong>Tất cả</strong> để xem đủ ${stageUnits.length} thẻ bài của chặng ${esc(activeStage.cefr)} nhé!</p>
+          <p style="margin:0;color:var(--muted);">${tr(`Chưa có bài học nào trong mục lọc này. Bấm <strong>Tất cả</strong> để xem đủ ${stageUnits.length} thẻ bài của chặng ${esc(activeStage.cefr)} nhé!`, `No units match this filter yet. Click <strong>All</strong> to view all ${stageUnits.length} units in ${esc(activeStage.cefr)}.`)}</p>
         </div>
       ` : `
         <section class="cute-unit-grid">
@@ -1343,7 +1454,7 @@
             const totalU = u.coreCount + u.glosCount;
             const sc = scores[u.id];
             const tagHtml = done
-              ? '<span class="cute-tag done">✓ XONG</span>'
+              ? `<span class="cute-tag done">${tr('✓ XONG', '✓ DONE')}</span>`
               : (free && !isPro)
                 ? '<span class="cute-tag free">FREE</span>'
                 : (!free)
@@ -1353,14 +1464,14 @@
               <div class="cute-unit-card ${done ? 'done' : (free && !isPro ? 'is-free' : '')}" data-open-unit="${u.id}" role="button" tabindex="0">
                 <div class="cute-card-top">
                   ${tagHtml}
-                  <button type="button" class="cute-heart-btn" data-fav="${u.id}" aria-label="Lưu yêu thích" title="Lưu yêu thích">${fav ? '❤️' : '🤍'}</button>
+                  <button type="button" class="cute-heart-btn" data-fav="${u.id}" aria-label="${tr('Lưu yêu thích', 'Save favorite')}" title="${tr('Lưu yêu thích', 'Save favorite')}">${fav ? '❤️' : '🤍'}</button>
                 </div>
                 <div class="cute-art-bubble" style="background:${vis.bg};">${vis.emoji}</div>
                 <div class="cute-card-title">${esc(u.fiTitle)}</div>
                 <div class="cute-card-sub">${esc(u.enTitle)}</div>
                 <div class="cute-card-meta">
-                  <span>Unit ${u.id} · ${totalU} từ</span>
-                  ${sc ? `<span class="cute-card-score">${sc.got}/${sc.total}đ</span>` : ''}
+                  <span>Unit ${u.id} · ${totalU} ${tr('từ', 'words')}</span>
+                  ${sc ? `<span class="cute-card-score">${sc.got}/${sc.total}${tr('đ', 'pt')}</span>` : ''}
                 </div>
               </div>
             `;
@@ -1392,38 +1503,61 @@
     }
 
     document.getElementById('resumeBtn').addEventListener('click', () => openUnit(lastU.id));
-    document.getElementById('openPlacementBtn').addEventListener('click', () => renderPlacementTestView());
-    document.getElementById('openPitfallBtn').addEventListener('click', () => renderPitfallClinicView('all'));
+    document.getElementById('openPlacementBtn').addEventListener('click', () => {
+      activeViewFn = () => renderPlacementTestView();
+      activeViewFn();
+    });
+    document.getElementById('openPitfallBtn').addEventListener('click', () => {
+      activeViewFn = () => renderPitfallClinicView('all');
+      activeViewFn();
+    });
     const swBtn = document.getElementById('openSwipeBtn');
-    if (swBtn && window.EFA_STUDIO) swBtn.addEventListener('click', () => window.EFA_STUDIO.renderQuickSwipeView(document.getElementById('mainContent'), makeStudioHooks()));
+    if (swBtn && window.EFA_STUDIO) swBtn.addEventListener('click', () => {
+      activeViewFn = () => window.EFA_STUDIO.renderQuickSwipeView(document.getElementById('mainContent'), makeStudioHooks());
+      activeViewFn();
+    });
     const auBtn = document.getElementById('openAudioBtn');
-    if (auBtn && window.EFA_STUDIO) auBtn.addEventListener('click', () => window.EFA_STUDIO.renderAudioPlayerView(document.getElementById('mainContent'), makeStudioHooks()));
+    if (auBtn && window.EFA_STUDIO) auBtn.addEventListener('click', () => {
+      activeViewFn = () => window.EFA_STUDIO.renderAudioPlayerView(document.getElementById('mainContent'), makeStudioHooks());
+      activeViewFn();
+    });
     const ipaBtn = document.getElementById('openIpaBtn');
-    if (ipaBtn && window.EFA_STUDIO) ipaBtn.addEventListener('click', () => window.EFA_STUDIO.renderIpaView(document.getElementById('mainContent'), makeStudioHooks()));
+    if (ipaBtn && window.EFA_STUDIO) ipaBtn.addEventListener('click', () => {
+      activeViewFn = () => window.EFA_STUDIO.renderIpaView(document.getElementById('mainContent'), makeStudioHooks());
+      activeViewFn();
+    });
     const grBtn = document.getElementById('openGrammarRefBtn');
-    if (grBtn && window.EFA_STUDIO) grBtn.addEventListener('click', () => window.EFA_STUDIO.renderGrammarRefView(document.getElementById('mainContent'), makeStudioHooks()));
+    if (grBtn && window.EFA_STUDIO) grBtn.addEventListener('click', () => {
+      activeViewFn = () => window.EFA_STUDIO.renderGrammarRefView(document.getElementById('mainContent'), makeStudioHooks());
+      activeViewFn();
+    });
     const stBtn = document.getElementById('openStoriesBtn');
-    if (stBtn && window.EFA_STUDIO) stBtn.addEventListener('click', () => window.EFA_STUDIO.renderStoriesView(document.getElementById('mainContent'), makeStudioHooks()));
+    if (stBtn && window.EFA_STUDIO) stBtn.addEventListener('click', () => {
+      activeViewFn = () => window.EFA_STUDIO.renderStoriesView(document.getElementById('mainContent'), makeStudioHooks());
+      activeViewFn();
+    });
     document.getElementById('openCheatsheetBtn').addEventListener('click', () => {
       if (!window.EFA_PRO) return;
       stopSpeaking(); stopRecording();
       document.body.classList.add('home-mode');
-      window.EFA_PRO.renderCheatsheetView(document.getElementById('mainContent'), {
+      activeViewFn = () => window.EFA_PRO.renderCheatsheetView(document.getElementById('mainContent'), {
         onBack: renderDashboard,
         onSpeak: (t, b) => speakFi(t, b),
         onProChange: () => { syncProBtn(); renderUnitList(); }
       });
+      activeViewFn();
     });
     document.getElementById('openCertBtn').addEventListener('click', () => {
       if (!window.EFA_PRO) return;
       stopSpeaking(); stopRecording();
       document.body.classList.add('home-mode');
-      window.EFA_PRO.renderCertificateView(document.getElementById('mainContent'), {
+      activeViewFn = () => window.EFA_PRO.renderCertificateView(document.getElementById('mainContent'), {
         onBack: renderDashboard,
         getCompletedUnits: () => state.completedUnits,
         getMasteredWords: () => getTotalMasteredWords(),
         onProChange: () => { syncProBtn(); renderUnitList(); renderDashboard(); }
       });
+      activeViewFn();
     });
     const hub = document.getElementById('heroUpgradeBtn');
     if (hub) hub.addEventListener('click', () => window.EFA_PRO.openUpgradeModal(null, () => { syncProBtn(); renderUnitList(); renderDashboard(); }));
@@ -1450,7 +1584,7 @@
         state.favoriteUnits[uid] = !state.favoriteUnits[uid];
         saveState();
         btn.textContent = state.favoriteUnits[uid] ? '❤️' : '🤍';
-        showToast(state.favoriteUnits[uid] ? 'Đã lưu vào Yêu thích ❤️' : 'Đã bỏ khỏi Yêu thích.');
+        showToast(state.favoriteUnits[uid] ? tr('Đã lưu vào Yêu thích ❤️', 'Added to Favorites ❤️') : tr('Đã bỏ khỏi Yêu thích.', 'Removed from Favorites.'));
       });
     });
     main.querySelectorAll('[data-open-unit]').forEach(card => {
@@ -1489,23 +1623,23 @@
         : [1, 2, 3, 4, 5, 6].flatMap(s => pickBalanced(s, 2, 2, 2));
     const userAns = {};
     const skillMeta = {
-      grammar: { lbl: 'Ngữ pháp', ico: '📐', cls: 'sk-grammar', color: '#2563EB' },
-      vocab:   { lbl: 'Từ vựng',  ico: '🗂️', cls: 'sk-vocab',   color: '#16A34A' },
-      spoken:  { lbl: 'Giao tiếp', ico: '💬', cls: 'sk-spoken',  color: '#EA580C' }
+      grammar: { lbl: tr('Ngữ pháp', 'Grammar'), ico: '📐', cls: 'sk-grammar', color: '#2563EB' },
+      vocab:   { lbl: tr('Từ vựng', 'Vocabulary'), ico: '🗂️', cls: 'sk-vocab',   color: '#16A34A' },
+      spoken:  { lbl: tr('Giao tiếp', 'Everyday Spoken'), ico: '💬', cls: 'sk-spoken',  color: '#EA580C' }
     };
 
     main.innerHTML = `
       <div class="card card-blue">
         <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;">
           <div>
-            <h2 style="margin:0 0 4px;">🎯 Kiểm tra trình độ toàn diện (A1 → C2 · 120 câu)</h2>
-            <p style="margin:0;color:var(--muted);font-size:13.5px;">Đánh giá cân bằng cả <strong>3 trụ cột</strong>: <strong>Ngữ pháp · Từ vựng · Tiếng Anh giao tiếp thông dụng</strong> (có loa nghe câu hội thoại).</p>
+            <h2 style="margin:0 0 4px;">${tr('🎯 Kiểm tra trình độ toàn diện (A1 → C2 · 120 câu)', '🎯 Comprehensive Placement Test (A1 → C2 · 120 Qs)')}</h2>
+            <p style="margin:0;color:var(--muted);font-size:13.5px;">${tr('Đánh giá cân bằng cả <strong>3 trụ cột</strong>: <strong>Ngữ pháp · Từ vựng · Tiếng Anh giao tiếp thông dụng</strong> (có loa nghe câu hội thoại).', 'Balanced assessment across <strong>3 pillars</strong>: <strong>Grammar · Vocabulary · Everyday Spoken English</strong> (with audio prompts).')}</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm ${activeMode === 'standard' ? 'btn-primary' : ''}" id="ptStdBtn">Test Chuẩn (36 câu · ~10p)</button>
-            <button type="button" class="btn btn-sm ${activeMode === 'deep' ? 'btn-primary' : ''}" id="ptDeepBtn">Chuyên sâu (60 câu · ~18p)</button>
-            <button type="button" class="btn btn-sm ${activeMode === 'full' ? 'btn-primary' : ''}" id="ptFullBtn">Toàn diện (120 câu · ~35p)</button>
-            <button type="button" class="btn btn-sm" id="ptBackBtn">← Trang chủ</button>
+            <button type="button" class="btn btn-sm ${activeMode === 'standard' ? 'btn-primary' : ''}" id="ptStdBtn">${tr('Test Chuẩn (36 câu · ~10p)', 'Standard (36 Qs · ~10m)')}</button>
+            <button type="button" class="btn btn-sm ${activeMode === 'deep' ? 'btn-primary' : ''}" id="ptDeepBtn">${tr('Chuyên sâu (60 câu · ~18p)', 'Deep (60 Qs · ~18m)')}</button>
+            <button type="button" class="btn btn-sm ${activeMode === 'full' ? 'btn-primary' : ''}" id="ptFullBtn">${tr('Toàn diện (120 câu · ~35p)', 'Full (120 Qs · ~35m)')}</button>
+            <button type="button" class="btn btn-sm" id="ptBackBtn">${tr('← Trang chủ', '← Home')}</button>
           </div>
         </div>
       </div>
@@ -1516,9 +1650,9 @@
           return `
           <div class="pt-q-card" data-qid="${q.id}">
             <div class="pt-q-head">
-              <strong>Câu ${idx + 1}. ${inlineMd(q.q)}</strong>
+              <strong>${tr('Câu', 'Q')} ${idx + 1}. ${inlineMd(q.q)}</strong>
               <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap;">
-                ${q.skill === 'spoken' ? `<button type="button" class="tts-btn" data-pt-speak="${esc(q.q)}" title="Nghe câu giao tiếp">🔊</button>` : ''}
+                ${q.skill === 'spoken' ? `<button type="button" class="tts-btn" data-pt-speak="${esc(q.q)}" title="${tr('Nghe câu giao tiếp', 'Listen to prompt')}">🔊</button>` : ''}
                 <span class="pt-skill-badge ${sm.cls}">${sm.ico} ${sm.lbl}</span>
                 <span class="badge">${esc(q.cefr)}</span>
               </div>
@@ -1532,14 +1666,14 @@
         }).join('')}
       </div>
       <div class="card" style="text-align:center;">
-        <div id="ptCountLbl" style="font-size:13.5px;color:var(--muted);margin-bottom:10px;font-weight:600;">Đã chọn: 0 / ${picked.length} câu</div>
-        <button type="button" class="btn btn-green" id="ptSubmitBtn">✅ Nộp bài &amp; Xem bản đồ 3 kỹ năng</button>
+        <div id="ptCountLbl" style="font-size:13.5px;color:var(--muted);margin-bottom:10px;font-weight:600;">${tr('Đã chọn:', 'Answered:')} 0 / ${picked.length} ${tr('câu', 'Qs')}</div>
+        <button type="button" class="btn btn-green" id="ptSubmitBtn">${tr('✅ Nộp bài &amp; Xem bản đồ 3 kỹ năng', '✅ Submit &amp; View 3-Skill Map')}</button>
       </div>
     `;
 
-    document.getElementById('ptStdBtn').addEventListener('click', () => renderPlacementTestView('standard'));
-    document.getElementById('ptDeepBtn').addEventListener('click', () => renderPlacementTestView('deep'));
-    document.getElementById('ptFullBtn').addEventListener('click', () => renderPlacementTestView('full'));
+    document.getElementById('ptStdBtn').addEventListener('click', () => { activeViewFn = () => renderPlacementTestView('standard'); activeViewFn(); });
+    document.getElementById('ptDeepBtn').addEventListener('click', () => { activeViewFn = () => renderPlacementTestView('deep'); activeViewFn(); });
+    document.getElementById('ptFullBtn').addEventListener('click', () => { activeViewFn = () => renderPlacementTestView('full'); activeViewFn(); });
     document.getElementById('ptBackBtn').addEventListener('click', renderDashboard);
     main.querySelectorAll('[data-pt-speak]').forEach(btn => {
       btn.addEventListener('click', () => speakFi(btn.dataset.ptSpeak, btn));
@@ -1552,7 +1686,7 @@
         userAns[qid] = btn.dataset.opt;
         main.querySelectorAll(`.pt-opt-btn[data-qid="${qid}"]`).forEach(b => b.classList.remove('selected'));
         btn.classList.add('selected');
-        if (countLbl) countLbl.textContent = `Đã chọn: ${Object.keys(userAns).length} / ${picked.length} câu`;
+        if (countLbl) countLbl.textContent = `${tr('Đã chọn:', 'Answered:')} ${Object.keys(userAns).length} / ${picked.length} ${tr('câu', 'Qs')}`;
       });
     });
 
@@ -1579,7 +1713,7 @@
         });
         const fb = document.getElementById(`ptFb_${q.id}`);
         if (fb) {
-          fb.innerHTML = `<div class="feedback-box ${ok ? 'ok' : 'err'}" style="margin-top:8px;">${ok ? 'Chính xác!' : `Đáp án đúng: <strong>${esc(q.answer)}</strong>.`} ${inlineMd(q.reason || '')}</div>`;
+          fb.innerHTML = `<div class="feedback-box ${ok ? 'ok' : 'err'}" style="margin-top:8px;">${ok ? tr('Chính xác!', 'Correct!') : `${tr('Đáp án đúng:', 'Correct answer:')} <strong>${esc(q.answer)}</strong>.`} ${isEn() ? '' : inlineMd(q.reason || '')}</div>`;
         }
       });
 
@@ -1600,18 +1734,18 @@
       }).sort((a, b) => a.r - b.r);
       const weak = skillEntries[0];
       const weakTip = weak.k === 'grammar'
-        ? 'Gợi ý: Ưu tiên đọc thẻ Ngữ pháp & làm Bài tập A–D (hoặc tra bảng 12 Thì) trước.'
+        ? tr('Gợi ý: Ưu tiên đọc thẻ Ngữ pháp & làm Bài tập A–D (hoặc tra bảng 12 Thì) trước.', 'Tip: Focus on Grammar lessons, Exercises A–D & the 12 Tenses chart first.')
         : weak.k === 'vocab'
-          ? 'Gợi ý: Ưu tiên quẹt thẻ 3 phút mỗi ngày & học mục Từ vựng cốt lõi trước.'
-          : 'Gợi ý: Ưu tiên luyện Hội thoại đóng vai, Nghe rảnh tay & Tủ công sở 3 giây!';
+          ? tr('Gợi ý: Ưu tiên quẹt thẻ 3 phút mỗi ngày & học mục Từ vựng cốt lõi trước.', 'Tip: Practice 3-Min Swipe flashcards daily & review Core Vocabulary first.')
+          : tr('Gợi ý: Ưu tiên luyện Hội thoại đóng vai, Nghe rảnh tay & Tủ công sở 3 giây!', 'Tip: Focus on Role-play Dialogues, Hands-Free Audio & the 3s Phrasebook!');
 
       recordStudyActivity();
       playTone('done');
       const resBox = document.getElementById('ptResultBox');
       resBox.innerHTML = `
         <section class="card card-green">
-          <h2 style="margin:0 0 6px;">Kết quả: ${totalCorrect} / ${picked.length} (${Math.round(pct * 100)}%) — Gợi ý: ${rec.lbl}</h2>
-          <p style="margin:0 0 12px;font-size:13.5px;color:var(--muted);">Bản đồ <strong>3 kỹ năng</strong> &amp; <strong>6 cấp độ CEFR</strong> (cuộn xuống xem giải thích chi tiết từng câu):</p>
+          <h2 style="margin:0 0 6px;">${tr('Kết quả:', 'Score:')} ${totalCorrect} / ${picked.length} (${Math.round(pct * 100)}%) — ${tr('Gợi ý:', 'Recommended:')} ${rec.lbl}</h2>
+          <p style="margin:0 0 12px;font-size:13.5px;color:var(--muted);">${tr('Bản đồ <strong>3 kỹ năng</strong> &amp; <strong>6 cấp độ CEFR</strong> (cuộn xuống xem giải thích chi tiết từng câu):', 'Your <strong>3-Skill Breakdown</strong> &amp; <strong>6 CEFR Levels</strong> (scroll down to review every question):')}</p>
           <div class="pt-skills-grid">
             ${['grammar', 'vocab', 'spoken'].map(k => {
               const sm = skillMeta[k];
@@ -1628,7 +1762,7 @@
               `;
             }).join('')}
           </div>
-          <div class="feedback-box ok" style="margin:10px 0 14px;">💡 <strong>Trọng tâm nên ưu tiên: ${skillMeta[weak.k].lbl}.</strong> ${weakTip}</div>
+          <div class="feedback-box ok" style="margin:10px 0 14px;">💡 <strong>${tr('Trọng tâm nên ưu tiên:', 'Priority Focus:')} ${skillMeta[weak.k].lbl}.</strong> ${weakTip}</div>
           <div class="cefr-bars">
             ${[1, 2, 3, 4, 5, 6].map(s => {
               const [c, t] = stageStats[s];
@@ -1637,10 +1771,10 @@
             }).join('')}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn btn-primary" id="ptStartRecBtn">▶ Bắt đầu học tại Unit ${rec.u}</button>
-            <input type="text" id="ptNameInp" class="vocab-search" style="max-width:210px;padding:7px 10px;" placeholder="Tên bạn (in lên thẻ)..." value="${esc(localStorage.getItem('efa_learner_name') || '')}">
-            <button type="button" class="btn btn-green" id="ptDlCardBtn">📸 Tải thẻ kết quả (PNG)</button>
-            ${(window.EFA_PRO && !window.EFA_PRO.isProUnlocked()) ? `<button type="button" class="btn btn-orange" id="ptProBtn">👑 Mở khóa 140 bài</button>` : ''}
+            <button type="button" class="btn btn-primary" id="ptStartRecBtn">▶ ${tr('Bắt đầu học tại', 'Start at')} Unit ${rec.u}</button>
+            <input type="text" id="ptNameInp" class="vocab-search" style="max-width:210px;padding:7px 10px;" placeholder="${tr('Tên bạn (in lên thẻ)...', 'Your name for card...')}" value="${esc(localStorage.getItem('efa_learner_name') || '')}">
+            <button type="button" class="btn btn-green" id="ptDlCardBtn">${tr('📸 Tải thẻ kết quả (PNG)', '📸 Download Result Card (PNG)')}</button>
+            ${(window.EFA_PRO && !window.EFA_PRO.isProUnlocked()) ? `<button type="button" class="btn btn-orange" id="ptProBtn">${tr('👑 Mở khóa 140 bài', '👑 Unlock 140 Units')}</button>` : ''}
           </div>
         </section>
       `;
@@ -1772,6 +1906,7 @@
 
     state.lastUnitId = unitId;
     saveState();
+    activeViewFn = null;
     activeStageFilter = meta.stage;
     learnCardIdx = 0;
     readingSentIdx = 0;
@@ -1897,32 +2032,32 @@
           <div class="unit-badges">
             <span class="badge">Stage ${u.stage}</span>
             <span class="badge badge-orange">${esc(u.cefr)}</span>
-            <span class="badge badge-green">${totalW} từ vựng</span>
+            <span class="badge badge-green">${totalW} ${tr('từ vựng', 'words')}</span>
           </div>
           <div class="unit-nav-btns">
-            <button type="button" class="btn btn-sm" id="unitHomeBtn" title="Quay về Trang chủ">← Trang chủ</button>
-            <button type="button" class="btn btn-sm" id="unitAudioBtn" title="Nghe rảnh tay toàn bộ từ vựng bài này">🎧 Nghe rảnh tay</button>
-            <button type="button" class="btn btn-sm" id="prevUnitBtn" ${u.id <= 1 ? 'disabled' : ''}>← Bài trước</button>
-            <button type="button" class="btn btn-sm" id="nextUnitBtn" ${u.id >= CATALOG.totalUnits ? 'disabled' : ''}>Bài sau →</button>
+            <button type="button" class="btn btn-sm" id="unitHomeBtn" title="${tr('Quay về Trang chủ', 'Back to Home')}">${tr('← Trang chủ', '← Home')}</button>
+            <button type="button" class="btn btn-sm" id="unitAudioBtn" title="${tr('Nghe rảnh tay toàn bộ từ vựng bài này', 'Hands-free audio for this unit')}">${tr('🎧 Nghe rảnh tay', '🎧 Audio')}</button>
+            <button type="button" class="btn btn-sm" id="prevUnitBtn" ${u.id <= 1 ? 'disabled' : ''}>${tr('← Bài trước', '← Prev')}</button>
+            <button type="button" class="btn btn-sm" id="nextUnitBtn" ${u.id >= CATALOG.totalUnits ? 'disabled' : ''}>${tr('Bài sau →', 'Next →')}</button>
             <button type="button" class="btn btn-sm ${done ? 'btn-green' : 'btn-primary'}" id="toggleCompleteBtn">
-              ${done ? '✓ Đã hoàn thành' : 'Đánh dấu hoàn thành'}
+              ${done ? tr('✓ Đã hoàn thành', '✓ Completed') : tr('Đánh dấu hoàn thành', 'Mark Complete')}
             </button>
           </div>
         </div>
-        <h1>Unit ${u.id}: ${esc(u.fiTitle)} <button type="button" class="tts-btn" id="speakTitleBtn" title="Nghe tên bài">🔊</button></h1>
+        <h1>Unit ${u.id}: ${esc(u.fiTitle)} <button type="button" class="tts-btn" id="speakTitleBtn" title="${tr('Nghe tên bài', 'Listen to title')}">🔊</button></h1>
         <div class="en-sub">${esc(u.enTitle)}</div>
         <div class="unit-progress-wrap">
           <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
-          <span>Đã thuộc <strong>${mastered}/${totalW}</strong> từ (${pct}%)</span>
+          <span>${tr('Đã thuộc', 'Mastered')} <strong>${mastered}/${totalW}</strong> ${tr('từ', 'words')} (${pct}%)</span>
         </div>
       </header>
 
       <nav class="unit-tabs" role="tablist">
-        <button type="button" class="unit-tab ${currentTab === 'learn' ? 'active' : ''}" data-tab="learn"><span class="tab-ico">📖</span><span class="tab-lbl">Học bài</span></button>
-        <button type="button" class="unit-tab ${currentTab === 'vocab' ? 'active' : ''}" data-tab="vocab"><span class="tab-ico">🗂️</span><span class="tab-lbl">Từ vựng (${totalW})</span></button>
-        <button type="button" class="unit-tab ${currentTab === 'games' ? 'active' : ''}" data-tab="games"><span class="tab-ico">⚡</span><span class="tab-lbl">Ôn tập</span></button>
-        <button type="button" class="unit-tab ${currentTab === 'dialogue' ? 'active' : ''}" data-tab="dialogue"><span class="tab-ico">🎧</span><span class="tab-lbl">Nghe &amp; Đọc</span></button>
-        <button type="button" class="unit-tab ${currentTab === 'exercises' ? 'active' : ''}" data-tab="exercises"><span class="tab-ico">✍️</span><span class="tab-lbl">Bài tập</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'learn' ? 'active' : ''}" data-tab="learn"><span class="tab-ico">📖</span><span class="tab-lbl">${tr('Học bài', 'Learn')}</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'vocab' ? 'active' : ''}" data-tab="vocab"><span class="tab-ico">🗂️</span><span class="tab-lbl">${tr('Từ vựng', 'Vocab')} (${totalW})</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'games' ? 'active' : ''}" data-tab="games"><span class="tab-ico">⚡</span><span class="tab-lbl">${tr('Ôn tập', 'Practice')}</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'dialogue' ? 'active' : ''}" data-tab="dialogue"><span class="tab-ico">🎧</span><span class="tab-lbl">${tr('Nghe &amp; Đọc', 'Listen &amp; Read')}</span></button>
+        <button type="button" class="unit-tab ${currentTab === 'exercises' ? 'active' : ''}" data-tab="exercises"><span class="tab-ico">✍️</span><span class="tab-lbl">${tr('Bài tập', 'Exercises')}</span></button>
       </nav>
 
       <div id="tabPanel"></div>
@@ -2012,16 +2147,25 @@
       <div class="pattern-card">
         ${p.tag ? `<div class="pattern-tag">${esc(p.tag)}</div>` : ''}
         <div class="pattern-row">
-          <span class="pattern-fi"><strong>Chuẩn:</strong> ${inlineMd(p.kirjakieli)}</span>
-          <button type="button" class="tts-btn" data-speak="${esc(p.kirjakieli)}">🔊 Nghe</button>
+          <span class="pattern-fi"><strong>${tr('Chuẩn:', 'Standard:')}</strong> ${inlineMd(p.kirjakieli)}</span>
+          <button type="button" class="tts-btn" data-speak="${esc(p.kirjakieli)}">${tr('🔊 Nghe', '🔊 Listen')}</button>
         </div>
         <div class="pattern-row">
-          <span class="pattern-puhe"><strong>Tự nhiên:</strong> ${inlineMd(p.puhekieli)}</span>
-          <button type="button" class="tts-btn" data-speak="${esc(p.puhekieli)}">🔊 Tự nhiên</button>
+          <span class="pattern-puhe"><strong>${tr('Tự nhiên:', 'Natural:')}</strong> ${inlineMd(p.puhekieli)}</span>
+          <button type="button" class="tts-btn" data-speak="${esc(p.puhekieli)}">${tr('🔊 Tự nhiên', '🔊 Natural')}</button>
         </div>
         <div class="pattern-en">🇻🇳 ${inlineMd(p.english)}</div>
       </div>
     `).join('');
+
+    const enNoteHtml = `
+      <div class="en-only-block en-grammar-note">
+        <div class="en-grammar-note-inner">
+          <span>🌍 <strong>English-Only Mode:</strong> Vietnamese translations are hidden across Vocab, Practice, Audio, IPA &amp; Stories. Detailed grammar notes below are written in Vietnamese — use 🌐 Translate if needed.</span>
+          <button type="button" class="en-tool-btn" id="enSwitchBackViBtn">🇻🇳 Show VI</button>
+        </div>
+      </div>
+    `;
 
     const grammarChunks = splitGrammarSections(u.grammarMd);
     const slides = [];
@@ -2078,33 +2222,35 @@
       const s = slides[learnCardIdx];
       const isLast = learnCardIdx === slides.length - 1;
       panel.innerHTML = `
+        ${enNoteHtml}
         <div class="step-deck-wrap">
           <div class="step-deck-head">
             <div class="step-deck-label">
-              <span class="step-deck-badge">Bước ${learnCardIdx + 1} / ${slides.length}</span>
+              <span class="step-deck-badge">${tr('Bước', 'Step')} ${learnCardIdx + 1} / ${slides.length}</span>
               <span>${esc(s.shortTitle)}</span>
             </div>
-            <button type="button" class="btn btn-sm" id="toggleLearnModeBtn">📄 Xem cả trang</button>
+            <button type="button" class="btn btn-sm" id="toggleLearnModeBtn">${tr('📄 Xem cả trang', '📄 Full Page')}</button>
           </div>
           <section class="step-deck-card ${s.tone}">
             ${s.html}
           </section>
           <div class="step-deck-nav">
-            <button type="button" class="step-nav-circle" id="learnPrevBtn" ${learnCardIdx === 0 ? 'disabled' : ''} aria-label="Bước trước">‹</button>
+            <button type="button" class="step-nav-circle" id="learnPrevBtn" ${learnCardIdx === 0 ? 'disabled' : ''} aria-label="${tr('Bước trước', 'Previous step')}">‹</button>
             <div class="step-dots">
-              ${slides.map((_, i) => `<button type="button" class="step-dot ${i === learnCardIdx ? 'active' : ''}" data-ldot="${i}" title="Bước ${i + 1}"></button>`).join('')}
+              ${slides.map((_, i) => `<button type="button" class="step-dot ${i === learnCardIdx ? 'active' : ''}" data-ldot="${i}" title="${tr('Bước', 'Step')} ${i + 1}"></button>`).join('')}
             </div>
             ${isLast
-              ? `<button type="button" class="btn btn-primary" id="goVocabTabBtn">🗂️ Học Từ vựng →</button>`
-              : `<button type="button" class="btn btn-primary" id="learnNextBtn">Tiếp theo ›</button>`
+              ? `<button type="button" class="btn btn-primary" id="goVocabTabBtn">${tr('🗂️ Học Từ vựng →', '🗂️ Study Vocab →')}</button>`
+              : `<button type="button" class="btn btn-primary" id="learnNextBtn">${tr('Tiếp theo ›', 'Next ›')}</button>`
             }
           </div>
         </div>
       `;
     } else {
       panel.innerHTML = `
+        ${enNoteHtml}
         <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
-          <button type="button" class="btn btn-sm btn-primary" id="toggleLearnModeBtn">🃏 Học từng thẻ (nhẹ mắt)</button>
+          <button type="button" class="btn btn-sm btn-primary" id="toggleLearnModeBtn">${tr('🃏 Học từng thẻ (nhẹ mắt)', '🃏 Step Cards')}</button>
         </div>
         <section class="card card-blue">
           <h2>1. Mục tiêu &amp; Khởi động ôn bài</h2>
@@ -2139,6 +2285,11 @@
 
     const modeBtn = document.getElementById('toggleLearnModeBtn');
     if (modeBtn) modeBtn.addEventListener('click', () => { learnDeckMode = !learnDeckMode; renderLearnTab(panel, u); });
+    const backViBtn = document.getElementById('enSwitchBackViBtn');
+    if (backViBtn) backViBtn.addEventListener('click', () => {
+      const lt = document.getElementById('langToggle');
+      if (lt) lt.click();
+    });
     const prevBtn = document.getElementById('learnPrevBtn');
     if (prevBtn) prevBtn.addEventListener('click', () => { learnCardIdx--; renderLearnTab(panel, u); });
     const nextBtn = document.getElementById('learnNextBtn');
@@ -2163,9 +2314,10 @@
     const wBtn = document.getElementById('toggleWarmupAnsBtn');
     const wBox = document.getElementById('warmupAnsBox');
     if (wBtn && wBox) {
+      wBtn.textContent = tr('Xem đáp án Khởi động', 'Show Warm-Up Key');
       wBtn.addEventListener('click', () => {
         const hidden = wBox.classList.toggle('hidden');
-        wBtn.textContent = hidden ? 'Xem đáp án Khởi động' : 'Ẩn đáp án Khởi động';
+        wBtn.textContent = hidden ? tr('Xem đáp án Khởi động', 'Show Warm-Up Key') : tr('Ẩn đáp án Khởi động', 'Hide Warm-Up Key');
       });
     }
 
@@ -2206,25 +2358,25 @@
       <div class="vocab-toolbar">
         <div class="filter-pills">
           ${[
-            ['all', `Tất cả (${all.length})`],
-            ['core', `Cốt lõi (${(u.coreVocab || []).filter(x => x.cat === 'core').length})`],
-            ['collocation', `Cụm từ (${(u.coreVocab || []).filter(x => x.cat === 'collocation').length})`],
-            ['puhekieli', `Tự nhiên (${(u.coreVocab || []).filter(x => x.cat === 'puhekieli').length})`],
-            ['glossary', `Mở rộng (${(u.glossary || []).length})`],
-            ['unmastered', 'Chưa thuộc']
+            ['all', `${tr('Tất cả', 'All')} (${all.length})`],
+            ['core', `${tr('Cốt lõi', 'Core')} (${(u.coreVocab || []).filter(x => x.cat === 'core').length})`],
+            ['collocation', `${tr('Cụm từ', 'Phrases')} (${(u.coreVocab || []).filter(x => x.cat === 'collocation').length})`],
+            ['puhekieli', `${tr('Tự nhiên', 'Natural')} (${(u.coreVocab || []).filter(x => x.cat === 'puhekieli').length})`],
+            ['glossary', `${tr('Mở rộng', 'Glossary')} (${(u.glossary || []).length})`],
+            ['unmastered', tr('Chưa thuộc', 'To Learn')]
           ].map(([k, lbl]) => `<button type="button" class="pill-btn ${vocabCatFilter === k ? 'active' : ''}" data-cat="${k}">${lbl}</button>`).join('')}
         </div>
-        <input type="search" class="vocab-search" id="vocabSearchInput" placeholder="Lọc từ trong bài này..." value="${esc(vocabQuery)}">
-        <button type="button" class="btn btn-sm" id="toggleVocabCompactBtn">${vocabCompactMode ? '💬 Hiện tất cả ví dụ' : '✨ Thu gọn cho nhẹ mắt'}</button>
+        <input type="search" class="vocab-search" id="vocabSearchInput" placeholder="${tr('Lọc từ trong bài này...', 'Filter words in this unit...')}" value="${esc(vocabQuery)}">
+        <button type="button" class="btn btn-sm" id="toggleVocabCompactBtn">${vocabCompactMode ? tr('💬 Hiện tất cả ví dụ', '💬 Show All Examples') : tr('✨ Thu gọn cho nhẹ mắt', '✨ Compact View')}</button>
       </div>
 
       ${filtered.length === 0
-        ? `<div class="card"><p style="margin:0;color:var(--muted);">Không có từ nào khớp bộ lọc. Hãy chọn <strong>Tất cả</strong> hoặc xóa từ khóa tìm kiếm.</p></div>`
+        ? `<div class="card"><p style="margin:0;color:var(--muted);">${tr('Không có từ nào khớp bộ lọc. Hãy chọn <strong>Tất cả</strong> hoặc xóa từ khóa tìm kiếm.', 'No words match your filter. Select <strong>All</strong> or clear the search.')}</p></div>`
         : `<div class="vocab-grid" id="vocabGrid">
             ${filtered.map(item => {
               const mk = `${u.id}:${item.n}`;
               const mastered = !!state.masteredWords[mk];
-              const catBadge = item.cat === 'puhekieli' ? 'Tự nhiên' : item.cat === 'collocation' ? 'Cụm từ' : item.cat === 'glossary' ? 'Mở rộng' : 'Cốt lõi';
+              const catBadge = item.cat === 'puhekieli' ? tr('Tự nhiên', 'Natural') : item.cat === 'collocation' ? tr('Cụm từ', 'Phrase') : item.cat === 'glossary' ? tr('Mở rộng', 'Glossary') : tr('Cốt lõi', 'Core');
               return `
                 <article class="vocab-card ${mastered ? 'mastered' : ''}" data-vn="${item.n}">
                   <div class="vocab-top">
@@ -2239,8 +2391,13 @@
                       <div class="vocab-meaning">${esc(item.meaning)}</div>
                     </div>
                   </div>
+                  <div class="en-tools-row">
+                    <button type="button" class="en-tool-btn" data-endef="${esc(item.word)}" data-defbox="edef_${item.n}">📖 Definition</button>
+                    <a class="en-tool-btn" href="${esc(translateUrl(item.word + (item.example ? ' — ' + item.example : '')))}" target="_blank" rel="noopener">🌐 Translate</a>
+                  </div>
+                  <div class="en-def-box hidden" id="edef_${item.n}"></div>
                   ${item.example ? `
-                    ${vocabCompactMode ? `<button type="button" class="vocab-example-toggle" data-ex-toggle="${item.n}">💬 Xem ví dụ</button>` : ''}
+                    ${vocabCompactMode ? `<button type="button" class="vocab-example-toggle" data-ex-toggle="${item.n}">${tr('💬 Xem ví dụ', '💬 Example')}</button>` : ''}
                     <div class="vocab-example-box ${vocabCompactMode ? 'collapsed' : ''}" id="vex_${item.n}">
                       <div class="vocab-ex-fi">${inlineMd(item.example)}</div>
                       ${item.sentenceEn ? `<div class="vocab-ex-en">${inlineMd(item.sentenceEn)}</div>` : ''}
@@ -2248,12 +2405,12 @@
                   ` : ''}
                   <div class="vocab-actions">
                     <div class="vocab-btns">
-                      <button type="button" class="tts-btn" data-speak="${esc(item.word)}">🔊 Từ</button>
-                      ${item.example ? `<button type="button" class="tts-btn" data-speak="${esc(item.example)}">🔊 Câu</button>` : ''}
+                      <button type="button" class="tts-btn" data-speak="${esc(item.word)}">${tr('🔊 Từ', '🔊 Word')}</button>
+                      ${item.example ? `<button type="button" class="tts-btn" data-speak="${esc(item.example)}">${tr('🔊 Câu', '🔊 Sentence')}</button>` : ''}
                     </div>
                     <label class="master-check">
                       <input type="checkbox" data-master="${mk}" ${mastered ? 'checked' : ''}>
-                      <span>${mastered ? 'Đã thuộc' : 'Chưa thuộc'}</span>
+                      <span>${mastered ? tr('Đã thuộc', 'Mastered') : tr('Chưa thuộc', 'Learn')}</span>
                     </label>
                   </div>
                 </article>
@@ -2264,7 +2421,7 @@
 
       ${vpHtml ? `
       <section class="card card-orange">
-        <h2>⚠️ Từ dễ nhầm lẫn</h2>
+        <h2>${tr('⚠️ Từ dễ nhầm lẫn', '⚠️ Commonly Confused Words')}</h2>
         <div class="md-body">${vpHtml}</div>
       </section>` : ''}
     `;
@@ -2293,7 +2450,20 @@
         const box = document.getElementById(`vex_${btn.dataset.exToggle}`);
         if (!box) return;
         const hidden = box.classList.toggle('collapsed');
-        btn.textContent = hidden ? '💬 Xem ví dụ' : 'Ẩn ví dụ';
+        btn.textContent = hidden ? tr('💬 Xem ví dụ', '💬 Example') : tr('Ẩn ví dụ', 'Hide Example');
+      });
+    });
+
+    panel.querySelectorAll('[data-endef]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const box = document.getElementById(btn.dataset.defbox);
+        if (!box) return;
+        if (!box.classList.contains('hidden') && box.dataset.loaded === '1') {
+          box.classList.add('hidden');
+          return;
+        }
+        box.dataset.loaded = '1';
+        loadDefIntoBox(btn.dataset.endef, box, btn);
       });
     });
 
@@ -2315,7 +2485,7 @@
         saveState();
         const card = cb.closest('.vocab-card');
         if (card) card.classList.toggle('mastered', cb.checked);
-        cb.nextElementSibling.textContent = cb.checked ? 'Đã thuộc' : 'Chưa thuộc';
+        cb.nextElementSibling.textContent = cb.checked ? tr('Đã thuộc', 'Mastered') : tr('Chưa thuộc', 'Learn');
         // Update header bar & sidebar silently
         const totalW = (u.coreVocab.length + u.glossary.length) || 90;
         const m = getMasteredCountForUnit(u.id, totalW);
@@ -2323,7 +2493,7 @@
         const fill = document.querySelector('.unit-header .progress-fill');
         const txt = document.querySelector('.unit-progress-wrap span');
         if (fill) fill.style.width = `${p}%`;
-        if (txt) txt.innerHTML = `Đã thuộc <strong>${m}/${totalW}</strong> từ (${p}%)`;
+        if (txt) txt.innerHTML = `${tr('Đã thuộc', 'Mastered')} <strong>${m}/${totalW}</strong> ${tr('từ', 'words')} (${p}%)`;
         renderUnitList();
       });
     });
@@ -2333,10 +2503,10 @@
   function renderGamesTab(panel, u) {
     panel.innerHTML = `
       <div class="game-modes">
-        <button type="button" class="game-mode-btn ${currentGame === 'flashcards' ? 'active' : ''}" data-game="flashcards">🃏 Thẻ từ Flashcards</button>
-        <button type="button" class="game-mode-btn ${currentGame === 'quiz' ? 'active' : ''}" data-game="quiz">🎧 Trắc nghiệm Nghe &amp; Nghĩa</button>
-        <button type="button" class="game-mode-btn ${currentGame === 'builder' ? 'active' : ''}" data-game="builder">🧩 Ghép câu</button>
-        <button type="button" class="game-mode-btn ${currentGame === 'cloze' ? 'active' : ''}" data-game="cloze">⌨️ Điền từ vào chỗ trống</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'flashcards' ? 'active' : ''}" data-game="flashcards">${tr('🃏 Thẻ từ Flashcards', '🃏 Flashcards')}</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'quiz' ? 'active' : ''}" data-game="quiz">${tr('🎧 Trắc nghiệm Nghe &amp; Nghĩa', '🎧 Listening Quiz')}</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'builder' ? 'active' : ''}" data-game="builder">${tr('🧩 Ghép câu', '🧩 Sentence Builder')}</button>
+        <button type="button" class="game-mode-btn ${currentGame === 'cloze' ? 'active' : ''}" data-game="cloze">${tr('⌨️ Điền từ vào chỗ trống', '⌨️ Fill-in-the-Blank')}</button>
       </div>
       <div id="gameStage" class="card"></div>
     `;
@@ -2358,7 +2528,8 @@
   function renderFlashcards(stage, u) {
     if (!fcState.queue.length) rebuildFlashcardQueue(u);
     const card = fcState.queue[fcState.idx];
-    const showFiFirst = fcState.dir === 'fi-en';
+    const enMode = isEn();
+    const showFiFirst = enMode || fcState.dir === 'fi-en';
 
     stage.innerHTML = `
       <div class="flashcard-stage">
@@ -2369,10 +2540,11 @@
             <option value="all" ${fcState.deck === 'all' ? 'selected' : ''}>All (${(u.coreVocab || []).length + (u.glossary || []).length})</option>
             <option value="unmastered" ${fcState.deck === 'unmastered' ? 'selected' : ''}>Unmastered Only</option>
           </select>
+          ${enMode ? '' : `
           <select id="fcDir" class="btn btn-sm">
             <option value="fi-en" ${fcState.dir === 'fi-en' ? 'selected' : ''}>EN → VI</option>
             <option value="en-fi" ${fcState.dir === 'en-fi' ? 'selected' : ''}>VI → EN</option>
-          </select>
+          </select>`}
           <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;">
             <input type="checkbox" id="fcAutoAudio" ${fcState.autoAudio ? 'checked' : ''}> Auto-play audio
           </label>
@@ -2386,18 +2558,21 @@
                 ? `<div class="fc-word">${esc(card.word)}</div>
                    ${card.stems ? `<div class="fc-stems">${esc(card.stems)}</div>` : ''}
                    <button type="button" class="tts-btn" id="fcSpeakFront">🔊 Listen</button>
-                   <div class="fc-hint">Click card to reveal meaning &amp; example</div>`
+                   <div class="fc-hint">${enMode ? 'Click card for English definition &amp; example' : 'Click card to reveal meaning &amp; example'}</div>`
                 : `<div class="fc-meaning">${esc(card.meaning)}</div>
                    ${card.sentenceEn ? `<div class="fc-example-en">${inlineMd(card.sentenceEn)}</div>` : ''}
                    <div class="fc-hint">Nói bằng tiếng Anh, rồi bấm lật thẻ!</div>`)
             : `<div class="fc-word">${esc(card.word)}</div>
                ${card.stems ? `<div class="fc-stems">(${esc(card.stems)})</div>` : ''}
-               <div class="fc-meaning">${esc(card.meaning)}</div>
+               ${enMode
+                 ? `<div class="en-def-box" id="fcEnDefBox" style="max-width:460px;margin:8px auto;">Looking up English definition&hellip;</div>`
+                 : `<div class="fc-meaning">${esc(card.meaning)}</div>`}
                ${card.example ? `<div class="fc-example">${inlineMd(card.example)}</div>` : ''}
-               ${card.sentenceEn ? `<div class="fc-example-en">${inlineMd(card.sentenceEn)}</div>` : ''}
-               <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;">
+               ${(!enMode && card.sentenceEn) ? `<div class="fc-example-en">${inlineMd(card.sentenceEn)}</div>` : ''}
+               <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
                  <button type="button" class="tts-btn" id="fcSpeakWord">🔊 Word</button>
                  ${card.example ? `<button type="button" class="tts-btn" id="fcSpeakSent">🔊 Sentence</button>` : ''}
+                 ${enMode ? `<a class="en-tool-btn" id="fcTransLink" href="${esc(translateUrl(card.word + (card.example ? ' — ' + card.example : '')))}" target="_blank" rel="noopener">🌐 Translate</a>` : ''}
                </div>`
           }
         </div>
@@ -2416,6 +2591,11 @@
     if (speakW) speakW.addEventListener('click', (e) => { e.stopPropagation(); speakFi(card.word, speakW); });
     const speakS = document.getElementById('fcSpeakSent');
     if (speakS) speakS.addEventListener('click', (e) => { e.stopPropagation(); speakFi(card.example, speakS); });
+    const fcTr = document.getElementById('fcTransLink');
+    if (fcTr) fcTr.addEventListener('click', (e) => e.stopPropagation());
+    if (enMode && fcState.flipped) {
+      loadDefIntoBox(card.word, document.getElementById('fcEnDefBox'));
+    }
     scheduleAutoPhotos(stage, [card]);
 
     const flip = () => {
@@ -2431,7 +2611,8 @@
       rebuildFlashcardQueue(u);
       renderFlashcards(stage, u);
     });
-    document.getElementById('fcDir').addEventListener('change', (e) => {
+    const fcDirSel = document.getElementById('fcDir');
+    if (fcDirSel) fcDirSel.addEventListener('change', (e) => {
       fcState.dir = e.target.value;
       fcState.flipped = false;
       renderFlashcards(stage, u);
@@ -2493,33 +2674,38 @@
       const distractors = shuffle(allChoices.filter(x => x.n !== item.n)).slice(0, 3);
       item._opts = shuffle([item].concat(distractors));
     }
+    const enMode = isEn();
 
     stage.innerHTML = `
       <div class="quiz-box">
         <div class="quiz-score-bar">
           <span>Question ${quizState.idx + 1} / ${quizState.pool.length}</span>
           <span>Score: <strong>${quizState.score}</strong> &middot; Streak: <strong>${quizState.streak}🔥</strong></span>
+          ${enMode ? `<span class="badge">Audio → English Word</span>` : `
           <select id="quizModeSel" class="btn btn-sm">
             <option value="listen" ${quizState.mode === 'listen' ? 'selected' : ''}>Audio → Meaning</option>
             <option value="picture" ${quizState.mode === 'picture' ? 'selected' : ''}>Meaning → EN</option>
-          </select>
+          </select>`}
         </div>
 
         <div class="quiz-prompt">
           ${renderPicTile(item, true)}
-          ${quizState.mode === 'listen'
-            ? `<div style="font-size:24px;font-weight:700;color:var(--blue-deep);margin:6px 0;">${esc(item.word)}</div>
-               ${item.stems ? `<div style="font-size:13px;color:var(--muted);margin-bottom:8px;">${esc(item.stems)}</div>` : ''}
+          ${enMode
+            ? `<div style="font-size:15px;font-weight:700;color:var(--blue-deep);margin:8px 0;">Listen and choose the matching English word!</div>
                <button type="button" class="tts-btn" id="quizPlayBtn">🔊 Play Pronunciation</button>`
-            : `<div style="font-size:21px;font-weight:700;color:var(--green);margin:6px 0;">${esc(item.meaning)}</div>
-               <div style="font-size:13px;color:var(--muted);">Choose the matching Finnish word</div>`
+            : (quizState.mode === 'listen'
+                ? `<div style="font-size:24px;font-weight:700;color:var(--blue-deep);margin:6px 0;">${esc(item.word)}</div>
+                   ${item.stems ? `<div style="font-size:13px;color:var(--muted);margin-bottom:8px;">${esc(item.stems)}</div>` : ''}
+                   <button type="button" class="tts-btn" id="quizPlayBtn">🔊 Play Pronunciation</button>`
+                : `<div style="font-size:21px;font-weight:700;color:var(--green);margin:6px 0;">${esc(item.meaning)}</div>
+                   <div style="font-size:13px;color:var(--muted);">Choose the matching English word</div>`)
           }
         </div>
 
         <div class="quiz-options">
           ${item._opts.map(opt => `
             <button type="button" class="quiz-opt" data-opt="${opt.n}">
-              ${quizState.mode === 'listen' ? esc(opt.meaning) : esc(opt.word)}
+              ${(!enMode && quizState.mode === 'listen') ? esc(opt.meaning) : esc(opt.word)}
             </button>
           `).join('')}
         </div>
@@ -2534,7 +2720,8 @@
     const playBtn = document.getElementById('quizPlayBtn');
     if (playBtn) playBtn.addEventListener('click', () => speakFi(item.word, playBtn));
 
-    document.getElementById('quizModeSel').addEventListener('change', (e) => {
+    const qmSel = document.getElementById('quizModeSel');
+    if (qmSel) qmSel.addEventListener('change', (e) => {
       quizState.mode = e.target.value;
       quizState.pool = buildQuizPool(u);
       quizState.idx = 0; quizState.score = 0; quizState.streak = 0;
@@ -2557,10 +2744,14 @@
         if (correct) {
           quizState.score++;
           quizState.streak++;
-          fb.innerHTML = `<div class="feedback-box ok">✓ Correct! <strong>${esc(item.word)}</strong> = ${esc(item.meaning)}${item.example ? `<br><small>${inlineMd(item.example)}</small>` : ''}</div>`;
+          fb.innerHTML = enMode
+            ? `<div class="feedback-box ok">✓ Correct! <strong>${esc(item.word)}</strong>${item.example ? `<br><small>${inlineMd(item.example)}</small>` : ''}</div>`
+            : `<div class="feedback-box ok">✓ Correct! <strong>${esc(item.word)}</strong> = ${esc(item.meaning)}${item.example ? `<br><small>${inlineMd(item.example)}</small>` : ''}</div>`;
         } else {
           quizState.streak = 0;
-          fb.innerHTML = `<div class="feedback-box err">✗ Not quite. Correct answer: <strong>${esc(item.word)}</strong> = ${esc(item.meaning)}</div>`;
+          fb.innerHTML = enMode
+            ? `<div class="feedback-box err">✗ Not quite. Correct answer: <strong>${esc(item.word)}</strong></div>`
+            : `<div class="feedback-box err">✗ Not quite. Correct answer: <strong>${esc(item.word)}</strong> = ${esc(item.meaning)}</div>`;
         }
         speakFi(item.word);
         const nb = document.getElementById('quizNextBtn');
@@ -2596,9 +2787,9 @@
           <span class="badge">${esc(item.tag)}</span>
         </div>
         <div class="quiz-prompt" style="text-align:left;">
-          <div style="font-size:12px;font-weight:700;color:var(--blue);text-transform:uppercase;">Build this sentence in Finnish:</div>
-          <div style="font-size:18px;font-weight:700;color:var(--ink);margin:6px 0;">${esc(item.en)}</div>
-          <button type="button" class="tts-btn" id="builderHintAudio">🔊 Audio Hint</button>
+          <div style="font-size:12px;font-weight:700;color:var(--blue);text-transform:uppercase;">${isEn() ? 'Listen to the audio hint and arrange the English words in order:' : 'Build this sentence in English:'}</div>
+          ${isEn() ? '' : `<div style="font-size:18px;font-weight:700;color:var(--ink);margin:6px 0;">${esc(item.en)}</div>`}
+          <button type="button" class="tts-btn" id="builderHintAudio" style="margin-top:6px;">🔊 Audio Hint</button>
         </div>
 
         <div class="builder-zone" id="builderZone">
@@ -2677,14 +2868,17 @@
         </div>
         <div class="quiz-prompt">
           <div style="font-size:19px;font-weight:700;color:var(--ink);margin-bottom:8px;">${esc(item.masked)}</div>
-          <div style="font-size:14.5px;color:var(--green);font-weight:600;">Meaning: ${esc(item.meaning)}</div>
-          ${item.sentenceEn ? `<div style="font-size:13px;color:var(--muted);margin-top:4px;">${inlineMd(item.sentenceEn)}</div>` : ''}
+          ${isEn()
+            ? `<div style="font-size:13.5px;color:var(--muted);">Fill in the missing English word (<strong>${item.target.length} letters</strong>, starts with <strong>'${esc(item.target.slice(0, 1))}…'</strong>)</div>`
+            : `<div style="font-size:14.5px;color:var(--green);font-weight:600;">Meaning: ${esc(item.meaning)}</div>
+               ${item.sentenceEn ? `<div style="font-size:13px;color:var(--muted);margin-top:4px;">${inlineMd(item.sentenceEn)}</div>` : ''}`
+          }
           <div style="margin-top:10px;">
             <button type="button" class="tts-btn" id="clozeAudioBtn">🔊 Listen to Sentence</button>
           </div>
         </div>
 
-        <input type="text" id="clozeInput" class="cloze-input" placeholder="Gõ từ tiếng Anh còn thiếu..." autocomplete="off">
+        <input type="text" id="clozeInput" class="cloze-input" placeholder="${tr('Gõ từ tiếng Anh còn thiếu...', 'Type the missing English word...')}" autocomplete="off">
         <div id="clozeFeedback"></div>
         <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
           <button type="button" class="btn btn-primary" id="clozeCheckBtn">Check</button>
@@ -2742,26 +2936,26 @@
       <section class="card card-blue">
         <div class="dialogue-toolbar">
           <div>
-            <h2 style="margin:0;">5.1 Hội thoại: ${esc(u.dialogueTitle || 'Hội thoại')}</h2>
+            <h2 style="margin:0;">${tr('5.1 Hội thoại:', '5.1 Dialogue:')} ${esc(u.dialogueTitle || tr('Hội thoại', 'Dialogue'))}</h2>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <select id="rolePlaySel" class="btn btn-sm" title="Chế độ đóng vai 2 chiều">
-              <option value="all">🎭 Nghe cả 2 vai</option>
-              ${speakers.map(sp => `<option value="${esc(sp)}">🎭 Tôi đóng vai ${esc(sp)}</option>`).join('')}
+            <select id="rolePlaySel" class="btn btn-sm" title="${tr('Chế độ đóng vai 2 chiều', 'Role-play mode')}">
+              <option value="all">${tr('🎭 Nghe cả 2 vai', '🎭 Listen to Both')}</option>
+              ${speakers.map(sp => `<option value="${esc(sp)}">${tr('🎭 Tôi đóng vai', '🎭 I play')} ${esc(sp)}</option>`).join('')}
             </select>
-            <button type="button" class="btn btn-sm btn-primary" id="playFullDialogueBtn">▶ Nghe hội thoại</button>
-            <button type="button" class="btn btn-sm btn-orange hidden" id="stopDialogueBtn">⏹ Dừng</button>
-            <span class="shadow-checks">Đọc đuổi:
+            <button type="button" class="btn btn-sm btn-primary" id="playFullDialogueBtn">${tr('▶ Nghe hội thoại', '▶ Play Dialogue')}</button>
+            <button type="button" class="btn btn-sm btn-orange hidden" id="stopDialogueBtn">${tr('⏹ Dừng', '⏹ Stop')}</button>
+            <span class="shadow-checks">${tr('Đọc đuổi:', 'Shadow:')}
               ${[0, 1, 2].map(i => `<label><input type="checkbox" data-shadow="${dShadowKey}" data-si="${i}" ${dChecks[i] ? 'checked' : ''}>×${i + 1}</label>`).join('')}
             </span>
           </div>
         </div>
 
         <div class="rec-bar">
-          <button type="button" class="btn btn-sm" id="recStartBtn">🎙️ Ghi âm giọng mình</button>
-          <button type="button" class="btn btn-sm btn-orange hidden" id="recStopBtn"><span class="rec-dot"></span> Dừng ghi âm</button>
+          <button type="button" class="btn btn-sm" id="recStartBtn">${tr('🎙️ Ghi âm giọng mình', '🎙️ Record Voice')}</button>
+          <button type="button" class="btn btn-sm btn-orange hidden" id="recStopBtn"><span class="rec-dot"></span> ${tr('Dừng ghi âm', 'Stop Recording')}</button>
           <audio id="recAudioEl" controls class="hidden" style="height:30px;max-width:240px;"></audio>
-          <span style="font-size:12px;color:var(--muted);">Lưu ngay trên máy, 0 phí API.</span>
+          <span style="font-size:12px;color:var(--muted);">${tr('Lưu ngay trên máy, 0 phí API.', 'Saved locally in your browser.')}</span>
         </div>
 
         <div class="dialogue-bubbles">
@@ -2780,26 +2974,25 @@
           }).join('')}
         </div>
 
-        ${dEn ? `
-          <div style="margin-top:14px;">
-            <button type="button" class="btn btn-sm btn-green" id="toggleDiagTransBtn">Xem bản dịch tiếng Việt</button>
-            <div id="diagTransBox" class="translation-drawer hidden">${inlineMd(dEn)}</div>
-          </div>
-        ` : ''}
+        <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          ${dEn ? `<button type="button" class="btn btn-sm btn-green" id="toggleDiagTransBtn">Xem bản dịch tiếng Việt</button>` : ''}
+          <a class="en-tool-btn en-only-el" href="${esc(translateUrl((u.dialogue || []).map(t => t.speaker + ': ' + t.text).join(' ')))}" target="_blank" rel="noopener">🌐 Translate Dialogue</a>
+        </div>
+        ${dEn ? `<div id="diagTransBox" class="translation-drawer hidden">${inlineMd(dEn)}</div>` : ''}
       </section>
 
       <section class="card card-green">
         <div class="dialogue-toolbar">
-          <h2 style="margin:0;">5.2 Bài đọc: ${esc(u.readingTitle || 'Bài đọc')}</h2>
+          <h2 style="margin:0;">${tr('5.2 Bài đọc:', '5.2 Reading:')} ${esc(u.readingTitle || tr('Bài đọc', 'Reading'))}</h2>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <button type="button" class="btn btn-sm" id="toggleReadModeBtn">${readingFocusMode ? '📄 Xem cả bài' : '🃏 Đọc từng câu'}</button>
-            ${readingFocusMode ? '' : `<button type="button" class="btn btn-sm btn-primary" id="playReadingBtn">🔊 Nghe cả bài (tô sáng câu)</button>`}
-            <span class="shadow-checks">Đọc to:
+            <button type="button" class="btn btn-sm" id="toggleReadModeBtn">${readingFocusMode ? tr('📄 Xem cả bài', '📄 Full Passage') : tr('🃏 Đọc từng câu', '🃏 Sentence by Sentence')}</button>
+            ${readingFocusMode ? '' : `<button type="button" class="btn btn-sm btn-primary" id="playReadingBtn">${tr('🔊 Nghe cả bài (tô sáng câu)', '🔊 Play Full Passage')}</button>`}
+            <span class="shadow-checks">${tr('Đọc to:', 'Read aloud:')}
               ${[0, 1, 2].map(i => `<label><input type="checkbox" data-shadow="${rShadowKey}" data-si="${i}" ${rChecks[i] ? 'checked' : ''}>×${i + 1}</label>`).join('')}
             </span>
           </div>
         </div>
-        ${u.readingNote ? `<blockquote style="margin:0 0 12px;padding:10px 14px;background:var(--blue-soft);border-left:3px solid var(--blue);border-radius:10px;font-size:13.5px;">${inlineMd(u.readingNote)}</blockquote>` : ''}
+        ${u.readingNote ? `<blockquote class="vi-only" style="margin:0 0 12px;padding:10px 14px;background:var(--blue-soft);border-left:3px solid var(--blue);border-radius:10px;font-size:13.5px;">${inlineMd(u.readingNote)}</blockquote>` : ''}
         ${(() => {
           const allSents = (u.readingParagraphs || []).flatMap(p => splitSentencesForReading(p));
           if (!allSents.length) return '';
@@ -2810,34 +3003,33 @@
             return `
               <div class="reading-focus-card">
                 <div class="reading-focus-head">
-                  <span class="step-deck-badge">Câu ${readingSentIdx + 1} / ${allSents.length}</span>
-                  <button type="button" class="sky-play-btn" id="playFocusSentBtn" data-sent="${esc(curS)}">🔊 Nghe câu này</button>
+                  <span class="step-deck-badge">${tr('Câu', 'Sentence')} ${readingSentIdx + 1} / ${allSents.length}</span>
+                  <button type="button" class="sky-play-btn" id="playFocusSentBtn" data-sent="${esc(curS)}">${tr('🔊 Nghe câu này', '🔊 Listen')}</button>
                 </div>
                 <div class="reading-focus-sent">${inlineMd(curS)}</div>
                 <div class="reading-focus-nav">
-                  <button type="button" class="step-nav-circle" id="rfPrevBtn" ${readingSentIdx === 0 ? 'disabled' : ''} aria-label="Câu trước">‹</button>
+                  <button type="button" class="step-nav-circle" id="rfPrevBtn" ${readingSentIdx === 0 ? 'disabled' : ''} aria-label="${tr('Câu trước', 'Previous sentence')}">‹</button>
                   <div class="step-dots">
-                    ${allSents.map((_, i) => `<button type="button" class="step-dot ${i === readingSentIdx ? 'active' : ''}" data-rdot="${i}" title="Câu ${i + 1}"></button>`).join('')}
+                    ${allSents.map((_, i) => `<button type="button" class="step-dot ${i === readingSentIdx ? 'active' : ''}" data-rdot="${i}" title="${tr('Câu', 'Sentence')} ${i + 1}"></button>`).join('')}
                   </div>
-                  <button type="button" class="step-nav-circle" id="rfNextBtn" ${readingSentIdx >= allSents.length - 1 ? 'disabled' : ''} aria-label="Câu tiếp">›</button>
+                  <button type="button" class="step-nav-circle" id="rfNextBtn" ${readingSentIdx >= allSents.length - 1 ? 'disabled' : ''} aria-label="${tr('Câu tiếp', 'Next sentence')}">›</button>
                 </div>
               </div>
             `;
           }
           return `
-            <p style="font-size:12.5px;color:var(--muted);margin:0 0 8px;">Mẹo: Bấm vào <strong>bất kỳ câu nào</strong> bên dưới để nghe riêng câu đó!</p>
+            <p style="font-size:12.5px;color:var(--muted);margin:0 0 8px;">${tr('Mẹo: Bấm vào <strong>bất kỳ câu nào</strong> bên dưới để nghe riêng câu đó!', 'Tip: Tap <strong>any sentence</strong> below to hear it read aloud!')}</p>
             <div class="reading-text" id="readingTextBox">
               ${(u.readingParagraphs || []).map(p => `<p>${splitSentencesForReading(p).map(s => `<span class="reading-sent" data-sent="${esc(s)}">${inlineMd(s)}</span>`).join(' ')}</p>`).join('')}
             </div>
           `;
         })()}
 
-        ${rEn ? `
-          <div style="margin-top:12px;">
-            <button type="button" class="btn btn-sm btn-green" id="toggleReadTransBtn">Xem bản dịch tiếng Việt</button>
-            <div id="readTransBox" class="translation-drawer hidden">${inlineMd(rEn)}</div>
-          </div>
-        ` : ''}
+        <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          ${rEn ? `<button type="button" class="btn btn-sm btn-green" id="toggleReadTransBtn">Xem bản dịch tiếng Việt</button>` : ''}
+          <a class="en-tool-btn en-only-el" href="${esc(translateUrl((u.readingParagraphs || []).join(' ')))}" target="_blank" rel="noopener">🌐 Translate Passage</a>
+        </div>
+        ${rEn ? `<div id="readTransBox" class="translation-drawer hidden">${inlineMd(rEn)}</div>` : ''}
       </section>
     `;
 
@@ -2966,22 +3158,22 @@
       const ansMd = matchedAns ? matchedAns.bodyMd : '';
       const nextEx = exList[idx + 1];
       const nextLetterMatch = nextEx && nextEx.title.match(/^([A-F])\./);
-      const nextLabel = nextLetterMatch ? `Phần ${nextLetterMatch[1]}` : 'phần tiếp';
+      const nextLabel = nextLetterMatch ? `${tr('Phần', 'Part')} ${nextLetterMatch[1]}` : tr('phần tiếp', 'Next');
       const hideCard = !exShowAll && idx !== activeExPart;
       return `
         <section class="card ${hideCard ? 'hidden' : ''}" data-ex-idx="${idx}">
           <div class="exercise-card-head">
             <h3>${inlineMd(ex.title)} <span class="grade-sec-pill"></span></h3>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${(matchedAns && matchedAns.itemKeys && matchedAns.itemKeys.length) ? `<button type="button" class="btn btn-sm btn-primary" data-grade-sec="${idx}">✅ Chấm phần này</button>` : ''}
-              ${ansMd ? `<button type="button" class="btn btn-sm btn-green" data-toggle-ans="${idx}">Xem đáp án</button>` : ''}
+              ${(matchedAns && matchedAns.itemKeys && matchedAns.itemKeys.length) ? `<button type="button" class="btn btn-sm btn-primary" data-grade-sec="${idx}">${tr('✅ Chấm phần này', '✅ Grade Part')}</button>` : ''}
+              ${ansMd ? `<button type="button" class="btn btn-sm btn-green" data-toggle-ans="${idx}">${tr('Xem đáp án', 'Show Key')}</button>` : ''}
             </div>
           </div>
           <div class="md-body">${mdToHtml(ex.bodyMd, { interactiveBlanks: true, draftPrefix: `${u.id}:ex${idx}` })}</div>
           ${ansMd ? `<div class="answer-drawer hidden md-body" id="ansBox_${idx}">${mdToHtml(ansMd)}</div>` : ''}
           ${(!exShowAll && idx < exList.length - 1) ? `
             <div class="ex-next-footer">
-              <button type="button" class="btn btn-primary" data-go-ex="${idx + 1}">→ Sang ${nextLabel}</button>
+              <button type="button" class="btn btn-primary" data-go-ex="${idx + 1}">${tr('→ Sang', '→ Next')} ${nextLabel}</button>
             </div>
           ` : ''}
         </section>
@@ -2990,7 +3182,7 @@
 
     const partPillsHtml = exList.map((ex, idx) => {
       const letterMatch = ex.title.match(/^([A-F])\./);
-      const lbl = letterMatch ? `Phần ${letterMatch[1]}` : `Phần ${idx + 1}`;
+      const lbl = letterMatch ? `${tr('Phần', 'Part')} ${letterMatch[1]}` : `${tr('Phần', 'Part')} ${idx + 1}`;
       return `<button type="button" class="ex-part-pill ${!exShowAll && idx === activeExPart ? 'active' : ''}" data-pick-ex="${idx}">${lbl}</button>`;
     }).join('');
 
@@ -3003,14 +3195,14 @@
     panel.innerHTML = `
       <div class="grade-summary-bar">
         <div>
-          <strong>✅ Chấm điểm tự động:</strong> Chọn từng phần 10 câu cho đỡ rối mắt, điền xong bấm chấm ngay!
-          ${savedUnitSc ? `<span class="badge badge-green" style="margin-left:8px;">Kỷ lục: ${savedUnitSc.got}/${savedUnitSc.total}</span>` : ''}
+          <strong>${tr('✅ Chấm điểm tự động:', '✅ Auto-Grading:')}</strong> ${tr('Chọn từng phần 10 câu cho đỡ rối mắt, điền xong bấm chấm ngay!', 'Pick a 10-question part, fill in the blanks, then click Grade!')}
+          ${savedUnitSc ? `<span class="badge badge-green" style="margin-left:8px;">${tr('Kỷ lục:', 'Best:')} ${savedUnitSc.got}/${savedUnitSc.total}</span>` : ''}
         </div>
-        <button type="button" class="btn btn-sm btn-primary" id="gradeAllUnitBtn">✅ Chấm toàn bài</button>
+        <button type="button" class="btn btn-sm btn-primary" id="gradeAllUnitBtn">${tr('✅ Chấm toàn bài', '✅ Grade All')}</button>
       </div>
       <div class="ex-part-pills">
         ${partPillsHtml}
-        <button type="button" class="btn btn-sm" id="toggleExAllBtn">${exShowAll ? '🃏 Làm từng phần (10 câu)' : '📋 Hiện cả 6 phần'}</button>
+        <button type="button" class="btn btn-sm" id="toggleExAllBtn">${exShowAll ? tr('🃏 Làm từng phần (10 câu)', '🃏 One Part at a Time') : tr('📋 Hiện cả 6 phần', '📋 Show All 6 Parts')}</button>
       </div>
 
       ${exCards}
@@ -3018,19 +3210,19 @@
       ${(!ansList.length && fallbackAns) ? `
         <section class="card card-green">
           <div class="exercise-card-head">
-            <h3>Đáp án đầy đủ</h3>
-            <button type="button" class="btn btn-sm btn-green" id="toggleFullAnsBtn">Xem đáp án</button>
+            <h3>${tr('Đáp án đầy đủ', 'Full Answer Key')}</h3>
+            <button type="button" class="btn btn-sm btn-green" id="toggleFullAnsBtn">${tr('Xem đáp án', 'Show Key')}</button>
           </div>
           <div class="answer-drawer hidden md-body" id="fullAnsBox">${mdToHtml(fallbackAns)}</div>
         </section>
       ` : ''}
 
       <section class="card card-blue">
-        <h2>7. Tự đánh giá &amp; Lịch ôn tập</h2>
+        <h2>${tr('7. Tự đánh giá &amp; Lịch ôn tập', '7. Self-Check &amp; Review')}</h2>
         <ul class="checklist" style="margin-bottom:14px;">${selfCheckHtml}</ul>
         ${u.scoreLine ? `<p style="font-size:13.5px;color:var(--muted);margin:0 0 12px;">${inlineMd(u.scoreLine)}</p>` : ''}
         <button type="button" class="btn ${state.completedUnits[u.id] ? 'btn-green' : 'btn-primary'}" id="bottomCompleteBtn">
-          ${state.completedUnits[u.id] ? '✓ Đã hoàn thành bài' : '✓ Đánh dấu hoàn thành bài'}
+          ${state.completedUnits[u.id] ? tr('✓ Đã hoàn thành bài', '✓ Unit Completed') : tr('✓ Đánh dấu hoàn thành bài', '✓ Mark Unit Complete')}
         </button>
       </section>
     `;
@@ -3045,7 +3237,7 @@
         b.classList.toggle('active', parseInt(b.dataset.pickEx, 10) === idx);
       });
       const tg = document.getElementById('toggleExAllBtn');
-      if (tg) tg.textContent = '📋 Hiện cả 6 phần';
+      if (tg) tg.textContent = tr('📋 Hiện cả 6 phần', '📋 Show All 6 Parts');
       const targetSec = panel.querySelector(`section[data-ex-idx="${idx}"]`);
       if (targetSec) targetSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
@@ -3065,7 +3257,7 @@
         b.classList.toggle('active', !exShowAll && parseInt(b.dataset.pickEx, 10) === activeExPart);
       });
       panel.querySelectorAll('.ex-next-footer').forEach(f => f.classList.toggle('hidden', exShowAll));
-      tExAll.textContent = exShowAll ? '🃏 Làm từng phần (10 câu)' : '📋 Hiện cả 6 phần';
+      tExAll.textContent = exShowAll ? tr('🃏 Làm từng phần (10 câu)', '🃏 One Part at a Time') : tr('📋 Hiện cả 6 phần', '📋 Show All 6 Parts');
     });
 
     // Track focus for special character insertion
@@ -3101,7 +3293,7 @@
         const box = document.getElementById(`ansBox_${btn.dataset.toggleAns}`);
         if (!box) return;
         const hidden = box.classList.toggle('hidden');
-        btn.textContent = hidden ? 'Xem đáp án' : 'Ẩn đáp án';
+        btn.textContent = hidden ? tr('Xem đáp án', 'Show Key') : tr('Ẩn đáp án', 'Hide Key');
       });
     });
 
@@ -3116,7 +3308,7 @@
         const secEl = panel.querySelector(`section[data-ex-idx="${idx}"]`);
         const res = window.EFA_PRO.gradeSectionDom(secEl, matched.itemKeys);
         playTone(res.got === res.total && res.total > 0 ? 'done' : 'ok');
-        showToast(`Chấm xong: ${res.got}/${res.total} câu đúng!`);
+        showToast(tr(`Chấm xong: ${res.got}/${res.total} câu đúng!`, `Graded: ${res.got}/${res.total} correct!`));
       });
     });
 
@@ -3137,9 +3329,9 @@
           recordStudyActivity();
           playTone('done');
           renderUnitList();
-          showToast(`Tổng điểm tự chấm: ${gGot}/${gTot} câu đúng!`);
+          showToast(tr(`Tổng điểm tự chấm: ${gGot}/${gTot} câu đúng!`, `Total score: ${gGot}/${gTot} correct!`));
         } else {
-          showToast('Hãy điền câu trả lời vào các ô trống trước khi chấm!');
+          showToast(tr('Hãy điền câu trả lời vào các ô trống trước khi chấm!', 'Fill in the blanks before grading!'));
         }
       });
     }
@@ -3149,7 +3341,7 @@
     if (fBtn && fBox) {
       fBtn.addEventListener('click', () => {
         const h = fBox.classList.toggle('hidden');
-        fBtn.textContent = h ? 'Xem đáp án' : 'Ẩn đáp án';
+        fBtn.textContent = h ? tr('Xem đáp án', 'Show Key') : tr('Ẩn đáp án', 'Hide Key');
       });
     }
 
@@ -3186,6 +3378,28 @@
         saveState();
         const label = engineSel.options[engineSel.selectedIndex].text;
         showToast(`Audio engine: ${label}`);
+      });
+    }
+
+    const langBtn = document.getElementById('langToggle');
+    applyLangUi();
+    if (langBtn) {
+      langBtn.addEventListener('click', () => {
+        state.langMode = isEn() ? 'vi' : 'en';
+        saveState();
+        applyLangUi();
+        if (currentUnit) {
+          renderUnitList();
+          renderUnitWorkspace();
+        } else if (typeof activeViewFn === 'function') {
+          renderUnitList();
+          activeViewFn();
+        } else {
+          renderDashboard();
+        }
+        showToast(isEn()
+          ? '🇬🇧 English-Only Mode ON (Vietnamese hidden · Free EN Dictionary enabled)'
+          : '🇻🇳 Đã bật chế độ Song ngữ Anh – Việt');
       });
     }
 

@@ -13,6 +13,8 @@
   const SCORE_KEY = 'efa_unit_scores_v1';
 
   function cfg() { return window.EFA_CONFIG || {}; }
+  function isEn() { return !!(window.EFA_LANG && window.EFA_LANG.isEn()); }
+  function tr(vi, en) { return isEn() ? en : vi; }
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -194,39 +196,39 @@
     wrap.className = 'pro-modal-backdrop';
     wrap.innerHTML = unlocked ? `
       <div class="pro-modal">
-        <button type="button" class="pro-close" id="proCloseBtn" aria-label="Đóng">✕</button>
-        <div class="pro-badge-top">👑 TÀI KHOẢN PRO ĐÃ KÍCH HOẠT</div>
-        <h2>Bạn đã mở khóa trọn bộ 140 Units (A1–C2)!</h2>
-        <p style="color:var(--muted);margin:0 0 14px;">Toàn bộ 140 bài học, 9.401 từ vựng, 44 âm IPA, 12 thì, 120 động từ bất quy tắc, 10 truyện ngắn song ngữ, 695 bẫy Vietlish và Chứng nhận PNG đều đang mở sẵn cho bạn.</p>
-        ${c.PDF_BUNDLE_URL ? `<a href="${esc(c.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-green" style="width:100%;justify-content:center;margin-bottom:10px;">📥 Tải trọn bộ 12 Sách PDF (1.618 trang)</a>` : ''}
-        <div class="feedback-box ok" style="margin-bottom:10px;">Mã kích hoạt đang dùng: <strong>${esc((savedLic || {}).code || 'PRO')}</strong>${expiryLabel ? `<br>Thời hạn: <strong>${esc(expiryLabel)}</strong>` : ''}</div>
-        <button type="button" class="btn btn-primary" id="proOkDoneBtn" style="width:100%;justify-content:center;">Tiếp tục học ngay</button>
+        <button type="button" class="pro-close" id="proCloseBtn" aria-label="${tr('Đóng', 'Close')}">✕</button>
+        <div class="pro-badge-top">${tr('👑 TÀI KHOẢN PRO ĐÃ KÍCH HOẠT', '👑 PRO ACCOUNT ACTIVE')}</div>
+        <h2>${tr('Bạn đã mở khóa trọn bộ 140 Units (A1–C2)!', 'All 140 Units (A1–C2) Unlocked!')}</h2>
+        <p style="color:var(--muted);margin:0 0 14px;">${tr('Toàn bộ 140 bài học, 9.401 từ vựng, 44 âm IPA, 12 thì, 120 động từ bất quy tắc, 10 truyện ngắn song ngữ, 695 bẫy Vietlish và Chứng nhận PNG đều đang mở sẵn cho bạn.', 'All 140 units, 9,401 words, 44 IPA sounds, 12 tenses, 120 irregular verbs, 10 short stories, 695 traps & PNG certificates are unlocked.')}</p>
+        ${c.PDF_BUNDLE_URL ? `<a href="${esc(c.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-green" style="width:100%;justify-content:center;margin-bottom:10px;">${tr('📥 Tải trọn bộ 12 Sách PDF (1.618 trang)', '📥 Download 12 PDF Books (1,618 pages)')}</a>` : ''}
+        <div class="feedback-box ok" style="margin-bottom:10px;">${tr('Mã kích hoạt đang dùng:', 'Active license code:')} <strong>${esc((savedLic || {}).code || 'PRO')}</strong>${expiryLabel ? `<br>${tr('Thời hạn:', 'Expires:')} <strong>${esc(expiryLabel)}</strong>` : ''}</div>
+        <button type="button" class="btn btn-primary" id="proOkDoneBtn" style="width:100%;justify-content:center;">${tr('Tiếp tục học ngay', 'Continue Learning')}</button>
       </div>
     ` : `
       <div class="pro-modal">
-        <button type="button" class="pro-close" id="proCloseBtn" aria-label="Đóng">✕</button>
-        <div class="pro-badge-top">👑 MỞ KHÓA FULL · TIẾT KIỆM TỚI ${Math.round((1 - (pm0.price / pm0.orig)) * 100)}%</div>
-        <h2>${lockedUnitId ? `Unit ${lockedUnitId} nằm trong gói PRO` : 'Chọn gói English for Adults PRO'}</h2>
+        <button type="button" class="pro-close" id="proCloseBtn" aria-label="${tr('Đóng', 'Close')}">✕</button>
+        <div class="pro-badge-top">${tr('👑 MỞ KHÓA FULL · TIẾT KIỆM TỚI', '👑 FULL ACCESS · SAVE UP TO')} ${Math.round((1 - (pm0.price / pm0.orig)) * 100)}%</div>
+        <h2>${lockedUnitId ? tr(`Unit ${lockedUnitId} nằm trong gói PRO`, `Unit ${lockedUnitId} is part of PRO`) : tr('Chọn gói English for Adults PRO', 'Choose English for Adults PRO')}</h2>
         <ul class="pro-perks">
-          <li>✅ Mở trọn bộ <strong>140 Units (A1 → C2)</strong> · <strong>9.401 từ vựng</strong> US/UK</li>
-          <li>✅ <strong>10 Truyện ngắn song ngữ</strong> + <strong>Tủ công sở 3s</strong> + <strong>Chấm tự động 60 câu/bài</strong></li>
-          <li>✅ <strong>12 Sách PDF chất lượng in (1.618 trang)</strong> + Chứng nhận PNG có tên bạn</li>
-          <li>✅ Học mọi lúc trên điện thoại (PWA, Offline, Nghe rảnh tay, Dark Mode)</li>
+          <li>${tr('✅ Mở trọn bộ <strong>140 Units (A1 → C2)</strong> · <strong>9.401 từ vựng</strong> US/UK', '✅ Full <strong>140 Units (A1 → C2)</strong> · <strong>9,401 words</strong> with US/UK audio')}</li>
+          <li>${tr('✅ <strong>10 Truyện ngắn song ngữ</strong> + <strong>Tủ công sở 3s</strong> + <strong>Chấm tự động 60 câu/bài</strong>', '✅ <strong>10 Short Stories</strong> + <strong>3s Phrasebook</strong> + <strong>Auto-grading (60 Qs/unit)</strong>')}</li>
+          <li>${tr('✅ <strong>12 Sách PDF chất lượng in (1.618 trang)</strong> + Chứng nhận PNG có tên bạn', '✅ <strong>12 Print-ready PDFs (1,618 pages)</strong> + Personalized PNG Certificates')}</li>
+          <li>${tr('✅ Học mọi lúc trên điện thoại (PWA, Offline, Nghe rảnh tay, Dark Mode)', '✅ Study anywhere (PWA, Offline, Hands-Free Audio, Dark Mode)')}</li>
         </ul>
 
         <div class="pro-plan-grid">
           <button type="button" class="pro-plan-card" data-plan="1y">
-            <div class="pro-plan-title">Gói 1 năm</div>
+            <div class="pro-plan-title">${tr('Gói 1 năm', '1-Year Plan')}</div>
             <div class="pro-plan-price">${fmtVnd(c.PRICE_VND || 300000)}</div>
             <div class="pro-plan-old">${fmtVnd(c.ORIGINAL_PRICE_VND || 699000)}</div>
-            <div class="pro-plan-sub">365 ngày · ~820đ/ngày</div>
+            <div class="pro-plan-sub">${tr('365 ngày · ~820đ/ngày', '365 days access')}</div>
           </button>
           <button type="button" class="pro-plan-card active" data-plan="lifetime">
-            <span class="pro-plan-ribbon">🔥 PHỔ BIẾN NHẤT</span>
-            <div class="pro-plan-title">Gói Trọn đời</div>
+            <span class="pro-plan-ribbon">${tr('🔥 PHỔ BIẾN NHẤT', '🔥 BEST VALUE')}</span>
+            <div class="pro-plan-title">${tr('Gói Trọn đời', 'Lifetime Plan')}</div>
             <div class="pro-plan-price">${fmtVnd(c.LIFETIME_PRICE_VND || 499000)}</div>
             <div class="pro-plan-old">${fmtVnd(c.LIFETIME_ORIGINAL_PRICE_VND || 1299000)}</div>
-            <div class="pro-plan-sub">Mua 1 lần · Học cả đời ♾️</div>
+            <div class="pro-plan-sub">${tr('Mua 1 lần · Học cả đời ♾️', 'One-time · Forever ♾️')}</div>
           </button>
         </div>
 
@@ -234,19 +236,19 @@
           <div class="pro-qr-box">
             <img id="proQrImg" src="${esc(buildVietQrUrl(pm0.memo, pm0.price))}" alt="VietQR chuyển khoản" class="pro-qr-img">
             <div class="pro-bank-meta">
-              <div><strong>Ngân hàng:</strong> ${esc(bankDisplay)}</div>
-              <div><strong>STK:</strong> <code>${esc(c.ACCOUNT_NO)}</code> <button type="button" class="btn btn-sm" id="proCopyStk">Copy</button></div>
-              <div><strong>Chủ TK:</strong> ${esc(c.ACCOUNT_NAME)}</div>
-              <div><strong>Số tiền:</strong> <strong id="proAmtText" style="color:var(--green);">${fmtVnd(pm0.price)}</strong></div>
-              <div><strong>Nội dung CK:</strong> <code id="proMemoText">${esc(pm0.memo)}</code> <button type="button" class="btn btn-sm" id="proCopyMemo">Copy</button></div>
+              <div><strong>${tr('Ngân hàng:', 'Bank:')}</strong> ${esc(bankDisplay)}</div>
+              <div><strong>${tr('STK:', 'Account:')}</strong> <code>${esc(c.ACCOUNT_NO)}</code> <button type="button" class="btn btn-sm" id="proCopyStk">Copy</button></div>
+              <div><strong>${tr('Chủ TK:', 'Name:')}</strong> ${esc(c.ACCOUNT_NAME)}</div>
+              <div><strong>${tr('Số tiền:', 'Amount:')}</strong> <strong id="proAmtText" style="color:var(--green);">${fmtVnd(pm0.price)}</strong></div>
+              <div><strong>${tr('Nội dung CK:', 'Memo:')}</strong> <code id="proMemoText">${esc(pm0.memo)}</code> <button type="button" class="btn btn-sm" id="proCopyMemo">Copy</button></div>
             </div>
           </div>
           <div class="pro-activate-box">
             <p style="margin:0 0 8px;font-size:13px;color:var(--muted);">${esc(c.CONTACT_NOTE)}</p>
             ${c.CONTACT_ZALO ? `<a href="${esc(c.CONTACT_ZALO)}" target="_blank" rel="noopener" class="btn btn-sm btn-green" style="width:100%;justify-content:center;margin-bottom:12px;">💬 ${esc(c.CONTACT_LABEL || 'Nhắn Zalo nhận mã')}</a>` : ''}
-            <label style="font-size:12.5px;font-weight:700;display:block;margin-bottom:4px;">Đã có mã kích hoạt? Nhập tại đây:</label>
-            <input type="text" id="proCodeInput" class="pro-code-input" placeholder="EFA-... hoặc EFL-..." autocomplete="off">
-            <button type="button" class="btn btn-primary" id="proUnlockBtn" style="width:100%;justify-content:center;margin-top:8px;">🔓 Kích hoạt mở khóa</button>
+            <label style="font-size:12.5px;font-weight:700;display:block;margin-bottom:4px;">${tr('Đã có mã kích hoạt? Nhập tại đây:', 'Already have a license code? Enter it here:')}</label>
+            <input type="text" id="proCodeInput" class="pro-code-input" placeholder="${tr('EFA-... hoặc EFL-...', 'EFA-... or EFL-...')}" autocomplete="off">
+            <button type="button" class="btn btn-primary" id="proUnlockBtn" style="width:100%;justify-content:center;margin-top:8px;">${tr('🔓 Kích hoạt mở khóa', '🔓 Activate & Unlock')}</button>
             <div id="proCodeMsg" style="margin-top:8px;"></div>
           </div>
         </div>
@@ -385,13 +387,13 @@
       } else {
         const hint = document.createElement('span');
         hint.className = 'grade-hint';
-        hint.textContent = 'Đáp án: ' + expected;
+        hint.textContent = tr('Đáp án: ', 'Answer: ') + expected;
         inp.insertAdjacentElement('afterend', hint);
       }
     }
     const badge = sectionEl.querySelector('.grade-sec-pill');
     if (badge) {
-      badge.textContent = got + '/' + total + ' đúng';
+      badge.textContent = got + '/' + total + tr(' đúng', ' correct');
       badge.className = 'grade-sec-pill badge ' + (got === total ? 'badge-green' : got >= total * 0.6 ? '' : 'badge-orange');
     }
     return { got, total };
@@ -421,26 +423,26 @@
         <div class="card card-blue">
           <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;">
             <div>
-              <h2 style="margin:0 0 4px;">⚡ Tủ cứu nguy công sở 3 giây</h2>
-              <p style="margin:0;color:var(--muted);font-size:13.5px;">Mở nhanh trước giờ họp Zoom, phỏng vấn STAR, đàm phán hoặc viết email — bấm nghe hoặc copy dùng ngay!</p>
+              <h2 style="margin:0 0 4px;">${tr('⚡ Tủ cứu nguy công sở 3 giây', '⚡ 3-Second Workplace Phrasebook')}</h2>
+              <p style="margin:0;color:var(--muted);font-size:13.5px;">${tr('Mở nhanh trước giờ họp Zoom, phỏng vấn STAR, đàm phán hoặc viết email — bấm nghe hoặc copy dùng ngay!', 'Ready-to-use lines for Zoom meetings, STAR interviews, negotiation &amp; emails.')}</p>
             </div>
-            <button type="button" class="btn btn-sm" id="csBackBtn">← Trang chủ</button>
+            <button type="button" class="btn btn-sm" id="csBackBtn">${tr('← Trang chủ', '← Home')}</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;">
             ${cats.map((c, idx) => `<button type="button" class="pill-btn ${c.id === activeCatId ? 'active' : ''}" data-cs-cat="${c.id}">${!(c.free || idx < 3) && !isProUnlocked() ? '🔒 ' : ''}${esc(c.label)}</button>`).join('')}
           </div>
-          <input type="search" id="csSearchInp" class="vocab-search" style="margin-top:10px;width:100%;max-width:420px;" placeholder="Tìm nhanh mẫu câu (vd: budget, mute, sorry, honest)..." value="${esc(query)}">
+          <input type="search" id="csSearchInp" class="vocab-search" style="margin-top:10px;width:100%;max-width:420px;" placeholder="${tr('Tìm nhanh mẫu câu (vd: budget, mute, sorry, honest)...', 'Search phrases (e.g. budget, mute, sorry, honest)...')}" value="${esc(query)}">
         </div>
 
         <div class="card">
           <h3 style="margin:0 0 4px;">${esc(cat.label)}</h3>
-          <p style="margin:0 0 12px;color:var(--muted);font-size:13.5px;">${esc(cat.desc)}</p>
+          <p class="vi-only" style="margin:0 0 12px;color:var(--muted);font-size:13.5px;">${esc(cat.desc)}</p>
           ${locked ? `
             <div class="pro-lock-inline">
               <div style="font-size:28px;">🔒</div>
-              <h3 style="margin:6px 0;">Chuyên mục này dành cho gói PRO</h3>
-              <p style="color:var(--muted);margin:0 0 12px;">Mở khóa để dùng toàn bộ 6 tủ tình huống công sở + 140 Units (A1–C2) + 12 cuốn PDF.</p>
-              <button type="button" class="btn btn-orange" id="csUnlockBtn">👑 Mở khóa PRO</button>
+              <h3 style="margin:6px 0;">${tr('Chuyên mục này dành cho gói PRO', 'This category is included in PRO')}</h3>
+              <p style="color:var(--muted);margin:0 0 12px;">${tr('Mở khóa để dùng toàn bộ 6 tủ tình huống công sở + 140 Units (A1–C2) + 12 cuốn PDF.', 'Unlock all 6 workplace phrasebook tabs + 140 Units (A1–C2) + 12 PDFs.')}</p>
+              <button type="button" class="btn btn-orange" id="csUnlockBtn">${tr('👑 Mở khóa PRO', '👑 Unlock PRO')}</button>
             </div>
           ` : `
             <div class="pattern-grid">
@@ -448,14 +450,14 @@
                 <div class="pattern-card">
                   <div class="pattern-tag">${esc(it.cefr)} · Unit ${it.unitId}</div>
                   <div class="pattern-row">
-                    <span class="pattern-fi"><strong>Chuẩn:</strong> ${inlineMd(it.standard)}</span>
+                    <span class="pattern-fi"><strong>${tr('Chuẩn:', 'Standard:')}</strong> ${inlineMd(it.standard)}</span>
                     <div style="display:flex;gap:4px;">
                       <button type="button" class="tts-btn" data-speak="${esc(it.standard)}">🔊</button>
                       <button type="button" class="btn btn-sm" data-copy="${esc(String(it.standard).replace(/\*\*|\*/g,''))}">Copy</button>
                     </div>
                   </div>
                   <div class="pattern-row">
-                    <span class="pattern-puhe"><strong>Tự nhiên:</strong> ${inlineMd(it.spoken)}</span>
+                    <span class="pattern-puhe"><strong>${tr('Tự nhiên:', 'Natural:')}</strong> ${inlineMd(it.spoken)}</span>
                     <div style="display:flex;gap:4px;">
                       <button type="button" class="tts-btn" data-speak="${esc(it.spoken)}">🔊</button>
                       <button type="button" class="btn btn-sm" data-copy="${esc(String(it.spoken).replace(/\*\*|\*/g,''))}">Copy</button>
@@ -628,14 +630,14 @@
       <div class="card card-blue">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div>
-            <h2 style="margin:0 0 4px;">🏆 Chứng nhận hoàn thành &amp; Bảng thành tích</h2>
-            <p style="margin:0;color:var(--muted);font-size:13.5px;">Nhập tên của bạn để tải ảnh chứng nhận PNG đẹp mắt chia sẻ lên Facebook / Threads / LinkedIn.</p>
+            <h2 style="margin:0 0 4px;">${tr('🏆 Chứng nhận hoàn thành &amp; Bảng thành tích', '🏆 Certificates &amp; Progress')}</h2>
+            <p style="margin:0;color:var(--muted);font-size:13.5px;">${tr('Nhập tên của bạn để tải ảnh chứng nhận PNG đẹp mắt chia sẻ lên Facebook / Threads / LinkedIn.', 'Enter your name to download shareable PNG completion certificates.')}</p>
           </div>
-          <button type="button" class="btn btn-sm" id="certBackBtn">← Trang chủ</button>
+          <button type="button" class="btn btn-sm" id="certBackBtn">${tr('← Trang chủ', '← Home')}</button>
         </div>
         <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-          <input type="text" id="certNameInp" class="vocab-search" style="max-width:340px;" placeholder="Nhập họ tên của bạn..." value="${esc(savedName)}">
-          <span class="badge badge-green">Đã thuộc ${masteredWords.toLocaleString()} từ</span>
+          <input type="text" id="certNameInp" class="vocab-search" style="max-width:340px;" placeholder="${tr('Nhập họ tên của bạn...', 'Enter your full name...')}" value="${esc(savedName)}">
+          <span class="badge badge-green">${tr('Đã thuộc', 'Mastered')} ${masteredWords.toLocaleString()} ${tr('từ', 'words')}</span>
         </div>
       </div>
 
@@ -648,20 +650,20 @@
             <div class="stage-card s${s.num}">
               <div class="stage-badge-row">
                 <span class="badge">${esc(s.cefr)}</span>
-                <span style="font-size:12px;color:var(--muted);font-weight:600;">${done}/${s.unitCount} bài (${pct}%)</span>
+                <span style="font-size:12px;color:var(--muted);font-weight:600;">${done}/${s.unitCount} ${tr('bài', 'units')} (${pct}%)</span>
               </div>
               <h3>${esc(s.title)}</h3>
               <div class="progress-bar" style="margin:8px 0 12px;"><div class="progress-fill" style="width:${pct}%"></div></div>
-              <button type="button" class="btn btn-sm ${pct >= 80 ? 'btn-green' : 'btn-primary'}" data-dl-stage="${s.num}">📸 Tải chứng nhận ${esc(s.cefr)} (PNG)</button>
+              <button type="button" class="btn btn-sm ${pct >= 80 ? 'btn-green' : 'btn-primary'}" data-dl-stage="${s.num}">${tr('📸 Tải chứng nhận', '📸 Download Certificate')} ${esc(s.cefr)} (PNG)</button>
             </div>
           `;
         }).join('')}
       </div>
 
       <div class="card card-orange" style="text-align:center;">
-        <h3 style="margin:0 0 6px;">🌟 Chứng nhận Toàn khóa English for Adults (A1 → C2)</h3>
-        <p style="margin:0 0 12px;color:var(--muted);font-size:13.5px;">Ghi nhận hành trình chinh phục trọn bộ 140 Units &amp; 9.401 từ vựng.</p>
-        <button type="button" class="btn btn-orange" id="dlFullCertBtn">🏆 Tải chứng nhận Toàn khóa (PNG)</button>
+        <h3 style="margin:0 0 6px;">${tr('🌟 Chứng nhận Toàn khóa English for Adults (A1 → C2)', '🌟 Full Course Certificate (A1 → C2)')}</h3>
+        <p style="margin:0 0 12px;color:var(--muted);font-size:13.5px;">${tr('Ghi nhận hành trình chinh phục trọn bộ 140 Units &amp; 9.401 từ vựng.', 'Celebrating completion of all 140 Units &amp; 9,401 words.')}</p>
+        <button type="button" class="btn btn-orange" id="dlFullCertBtn">${tr('🏆 Tải chứng nhận Toàn khóa (PNG)', '🏆 Download Full Certificate (PNG)')}</button>
       </div>
     `;
 

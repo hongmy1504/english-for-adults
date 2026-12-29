@@ -2378,3 +2378,138 @@ body.dark-mode .unit-tab.active {
 body.dark-mode .pt-skill-badge.sk-grammar { background: #1E293B; color: #93C5FD; border-color: #334155; }
 body.dark-mode .pt-skill-badge.sk-vocab   { background: #14281D; color: #86EFAC; border-color: #1F4E35; }
 body.dark-mode .pt-skill-badge.sk-spoken  { background: #332217; color: #FDBA74; border-color: #6B3B1E; }
+
+/* =====================================================================
+   INTERNATIONAL / BILINGUAL TOGGLE MODE (VI Bilingual <-> EN Only)
+   ===================================================================== */
+.lang-toggle-btn {
+  padding: 5px 10px;
+  font-weight: 800;
+  font-size: 12.5px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+body.en-only .lang-toggle-btn {
+  background: #EFF6FF;
+  color: #1D4ED8;
+  border-color: #93C5FD;
+}
+body.dark-mode.en-only .lang-toggle-btn {
+  background: #1E293B;
+  color: #93C5FD;
+  border-color: #3B82F6;
+}
+
+/* Instant CSS hiding of Vietnamese translations when English-Only mode is active */
+body.en-only .vi-only,
+body.en-only .cute-card-sub,
+body.en-only .unit-header .en-sub,
+body.en-only .unit-nav-en,
+body.en-only .vocab-meaning,
+body.en-only .vocab-ex-en,
+body.en-only .pattern-en,
+body.en-only #toggleDiagTransBtn,
+body.en-only #diagTransBox,
+body.en-only #toggleReadTransBtn,
+body.en-only #readTransBox,
+body.en-only .swipe-vi,
+body.en-only .swipe-ex-vi,
+body.en-only .audio-now-vi,
+body.en-only .ipa-chip-vi,
+body.en-only .tense-trap {
+  display: none !important;
+}
+body.en-only .cute-card-title { margin-bottom: 8px; }
+
+/* EN-only helper elements (hidden in VI bilingual mode) */
+.en-only-el { display: none; }
+body.en-only .en-only-el { display: inline-flex; }
+.en-only-block { display: none; }
+body.en-only .en-only-block { display: block; }
+
+.en-tools-row { display: none; }
+body.en-only .en-tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  align-items: center;
+}
+.en-tool-btn {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #BFDBFE;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  text-decoration: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 1.25;
+  transition: background 0.14s, border-color 0.14s;
+}
+.en-tool-btn:hover { background: #DBEAFE; border-color: #93C5FD; }
+body.dark-mode .en-tool-btn {
+  background: #1E293B;
+  border-color: #334155;
+  color: #93C5FD;
+}
+body.dark-mode .en-tool-btn:hover { background: #273549; border-color: #60A5FA; }
+
+.en-def-box {
+  margin-top: 7px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: #F0F9FF;
+  border: 1px solid #BAE6FD;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #0F172A;
+  text-align: left;
+}
+body.dark-mode .en-def-box {
+  background: #1E293B;
+  border-color: #334155;
+  color: #E2E8F0;
+}
+.en-def-pos {
+  font-style: italic;
+  color: #0284C7;
+  font-weight: 700;
+  margin-right: 5px;
+}
+body.dark-mode .en-def-pos { color: #7DD3FC; }
+
+.en-grammar-note {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #EFF6FF;
+  border: 1.5px solid #BFDBFE;
+  font-size: 13px;
+  color: #1E3A8A;
+}
+.en-grammar-note-inner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+body.dark-mode .en-grammar-note {
+  background: #1E293B;
+  border-color: #334155;
+  color: #DBEAFE;
+}
+
+@media (max-width: 640px) {
+  #langToggle {
+    display: inline-flex !important;
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+}
