@@ -5,7 +5,7 @@
    ===================================================================== */
 window.EFA_CONFIG = {
   // Đặt false nếu muốn mở miễn phí toàn bộ 140 bài
-  FREEMIUM_ENABLED: true,
+  FREEMIUM_ENABLED: false,
 
   // 49 bài học thử miễn phí (35% mỗi chặng A1 → C2, theo thứ tự học)
   FREE_UNITS: [
