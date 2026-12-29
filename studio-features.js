@@ -27,6 +27,10 @@
     return window.ENGLISH_STUDIO_DATA || { ipa: [], tenses: [], irregulars: [], stories: [] };
   }
 
+  function fundamentalsData() {
+    return window.ENGLISH_FUNDAMENTALS_REF || { sheets: [] };
+  }
+
   function isEn() {
     return !!(window.EFA_LANG && window.EFA_LANG.isEn());
   }
@@ -665,11 +669,11 @@
                     <tbody>
                       ${list.map((v) => `
                         <tr>
-                          <td><strong>${esc(v.v1)}</strong> <span style="font-size:12px;color:var(--muted);">${esc(v.ipa)}</span></td>
-                          <td><strong style="color:var(--blue-deep);">${esc(v.v2)}</strong></td>
-                          <td><strong style="color:var(--green);">${esc(v.v3)}</strong></td>
-                          <td><strong class="vi-only">${esc(v.vi)}</strong><div style="font-size:12px;color:var(--muted);">${esc(v.ex)}</div></td>
-                          <td><button type="button" class="tts-btn" data-speak="${esc(v.v1 + ', ' + v.v2.split('/')[0] + ', ' + v.v3.split('/')[0])}">🔊</button></td>
+                          <td data-label="${tr('V1 (Nguyên mẫu)', 'V1 (Base)')}"><strong>${esc(v.v1)}</strong> <span style="font-size:12px;color:var(--muted);">${esc(v.ipa)}</span></td>
+                          <td data-label="${tr('V2 (Quá khứ)', 'V2 (Past)')}"><strong style="color:var(--blue-deep);">${esc(v.v2)}</strong></td>
+                          <td data-label="${tr('V3 (Phân từ II)', 'V3 (Past Participle)')}"><strong style="color:var(--green);">${esc(v.v3)}</strong></td>
+                          <td data-label="${tr('Nghĩa & Ví dụ', 'Meaning & Example')}"><strong class="vi-only">${esc(v.vi)}</strong><div style="font-size:12.5px;color:var(--muted);margin-top:2px;">${esc(v.ex)}</div></td>
+                          <td data-label="${tr('Nghe', 'Audio')}"><button type="button" class="tts-btn" data-speak="${esc(v.v1 + ', ' + v.v2.split('/')[0] + ', ' + v.v3.split('/')[0])}">🔊</button></td>
                         </tr>
                       `).join('')}
                     </tbody>
@@ -706,6 +710,7 @@
             <div id="vqFb" style="margin-bottom:12px;"></div>
             <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary" id="vqCheckBtn">${bi('✅ Kiểm tra', 'Check')}</button>
+              <button type="button" class="btn btn-green hidden" id="vqNextBtn">${bi('Câu tiếp theo →', 'Next →')}</button>
               <button type="button" class="btn" id="vqExitBtn">${bi('Đóng test', 'Exit')}</button>
             </div>
           </div>`;
@@ -729,23 +734,52 @@
       const agB = document.getElementById('vqAgainBtn');
       if (agB) agB.addEventListener('click', startVerbQuiz);
       const chkB = document.getElementById('vqCheckBtn');
-      if (chkB) chkB.addEventListener('click', () => {
+      const nxtB = document.getElementById('vqNextBtn');
+      const runVqCheck = () => {
+        if (!chkB || chkB.disabled) return;
         const q = quizItems[quizIdx];
         const u2 = (document.getElementById('vqV2').value || '').trim().toLowerCase();
         const u3 = (document.getElementById('vqV3').value || '').trim().toLowerCase();
         const ok2 = q.v2.toLowerCase().split(/\s*\/\s*/).includes(u2);
         const ok3 = q.v3.toLowerCase().split(/\s*\/\s*/).includes(u3);
         const fb = document.getElementById('vqFb');
+        const exHtml = q.ex ? `
+          <div class="vq-ex-box">
+            <div class="vq-ex-text">
+              <span class="vq-ex-lbl">${tr('Ví dụ:', 'Example:')}</span> <em>${esc(q.ex)}</em>
+            </div>
+            <button type="button" class="tts-btn" id="vqSpeakExBtn" data-speak="${esc(q.ex)}">🔊 ${tr('Nghe', 'Listen')}</button>
+          </div>` : '';
+        const formsHtml = `<strong>${esc(q.v1)} – ${esc(q.v2)} – ${esc(q.v3)}</strong> <span class="vi-only">(${esc(q.vi)})</span>`;
         if (ok2 && ok3) {
           quizScore++;
           hooks.playTone('ok');
-          fb.innerHTML = `<div class="feedback-box ok">Chuẩn xác! ${esc(q.v1)} – ${esc(q.v2)} – ${esc(q.v3)}</div>`;
+          fb.innerHTML = `<div class="feedback-box ok">✅ ${tr('Chuẩn xác!', 'Correct!')} ${formsHtml}${exHtml}</div>`;
         } else {
           hooks.playTone('err');
-          fb.innerHTML = `<div class="feedback-box err">Đáp án đúng: <strong>${esc(q.v1)} – ${esc(q.v2)} – ${esc(q.v3)}</strong></div>`;
+          fb.innerHTML = `<div class="feedback-box err">💡 ${tr('Đáp án đúng:', 'Answer:')} ${formsHtml}${exHtml}</div>`;
         }
+        const spEx = document.getElementById('vqSpeakExBtn');
+        if (spEx) spEx.addEventListener('click', () => hooks.speak(q.ex, spEx));
         chkB.disabled = true;
-        setTimeout(() => { quizIdx++; draw(); }, 1100);
+        chkB.classList.add('hidden');
+        if (nxtB) {
+          nxtB.classList.remove('hidden');
+          if (quizIdx >= quizItems.length - 1) nxtB.innerHTML = bi('🏁 Xem kết quả', 'Results');
+          nxtB.focus();
+        }
+      };
+      if (chkB) chkB.addEventListener('click', runVqCheck);
+      if (nxtB) nxtB.addEventListener('click', () => { quizIdx++; draw(); });
+      ['vqV2', 'vqV3'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            if (chkB && !chkB.disabled) runVqCheck();
+            else if (nxtB && !nxtB.classList.contains('hidden')) { quizIdx++; draw(); }
+          }
+        });
       });
     }
 
@@ -926,6 +960,192 @@
     draw();
   }
 
+  /* ---- 7. English Fundamentals 4-Sheet Quick Reference ---- */
+  function renderFundamentalsRefView(panel, hooks) {
+    stopAutoPlayer();
+    hooks.stopAudio();
+    document.body.classList.add('home-mode');
+    const sheets = (fundamentalsData().sheets || []);
+    if (!sheets.length) {
+      panel.innerHTML = `<div class="card card-orange"><h2>${tr('Chưa tải được Sổ tay Tra cứu', 'Quick Reference not loaded')}</h2><button type="button" class="btn btn-sm" id="fnBackEmpty">${bi('← Trang chủ', 'Home')}</button></div>`;
+      const be = document.getElementById('fnBackEmpty');
+      if (be) be.addEventListener('click', hooks.onBack);
+      return;
+    }
+    let activeSheetId = sheets[0].id;
+    let searchQ = '';
+
+    function matchesQuery(q, parts) {
+      if (!q) return true;
+      const hay = parts.filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    }
+
+    function renderSectionHtml(sec, q) {
+      const rows = (sec.rows || []).filter((r) => matchesQuery(q, [r.label, r.en, r.vi, r.detailVi, r.detailEn]));
+      const pairs = (sec.pairs || []).filter((p) => matchesQuery(q, [p.tag, p.wrong, p.right, p.noteVi, p.noteEn]));
+      const badges = (sec.badges || []).filter((b) => matchesQuery(q, [b.groupVi, b.groupEn, (b.items || []).join(' ')]));
+      const essay = sec.essayCompare && matchesQuery(q, [
+        sec.titleVi, sec.titleEn,
+        (sec.essayCompare.originalParas || []).join(' '),
+        (sec.essayCompare.improvedParas || []).join(' '),
+        (sec.essayCompare.breakdown || []).map((x) => `${x.weakVi} ${x.weakEn} ${x.strongVi} ${x.strongEn} ${x.example}`).join(' ')
+      ]) ? sec.essayCompare : null;
+
+      if (q && !rows.length && !pairs.length && !badges.length && !essay && !matchesQuery(q, [sec.titleVi, sec.titleEn, sec.summaryVi, sec.summaryEn])) {
+        return '';
+      }
+
+      const rowsHtml = rows.length ? `
+        <div class="table-scroll fn-table-wrap">
+          <table class="fn-table">
+            <thead><tr><th>${tr('Mục', 'Item')}</th><th>${tr('Mẫu & Ví dụ chuẩn', 'Pattern & Example')}</th><th>${tr('Ghi chú ngắn', 'Key Note')}</th></tr></thead>
+            <tbody>
+              ${rows.map((r) => `
+                <tr>
+                  <td data-label="${tr('Mục', 'Item')}"><strong class="fn-lbl">${esc(r.label)}</strong></td>
+                  <td data-label="${tr('Ví dụ', 'Example')}">
+                    <div class="fn-row-en">
+                      <span>${esc(r.en)}</span>
+                      ${r.speak ? `<button type="button" class="tts-btn fn-speak" data-speak="${esc(r.speak)}" aria-label="Listen">🔊</button>` : ''}
+                    </div>
+                  </td>
+                  <td data-label="${tr('Ghi chú', 'Note')}">
+                    <div>${esc(tr(r.vi || r.detailVi || '', r.detailEn || r.vi || ''))}</div>
+                    ${(!isEn() && r.detailVi && r.detailVi !== r.vi) ? `<div class="fn-detail-sub">${esc(r.detailVi)}</div>` : ''}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>` : '';
+
+      const pairsHtml = pairs.length ? `
+        <div class="fn-pair-list">
+          ${pairs.map((p) => `
+            <div class="fn-pair">
+              ${p.tag ? `<div class="fn-pair-tag">${esc(p.tag)}</div>` : ''}
+              <div class="fn-pair-grid">
+                <div class="fn-wrong">
+                  <span class="fn-mark">✕ ${tr('Tránh', 'Avoid')}</span>
+                  <span>${esc(p.wrong)}</span>
+                </div>
+                <div class="fn-right">
+                  <span class="fn-mark">✓ ${tr('Chuẩn', 'Better')}</span>
+                  <div class="fn-row-en">
+                    <span>${esc(p.right)}</span>
+                    ${p.speak ? `<button type="button" class="tts-btn fn-speak" data-speak="${esc(p.speak)}" aria-label="Listen">🔊</button>` : ''}
+                  </div>
+                </div>
+              </div>
+              ${(p.noteVi || p.noteEn) ? `<div class="fn-pair-note">💡 ${esc(tr(p.noteVi || p.noteEn, p.noteEn || p.noteVi))}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>` : '';
+
+      const badgesHtml = badges.length ? `
+        <div class="fn-badge-groups">
+          ${badges.map((b) => `
+            <div class="fn-badge-group">
+              <div class="fn-badge-title">${esc(isEn() ? b.groupEn : `${b.groupVi} · ${b.groupEn}`)}</div>
+              <div class="fn-pills">${(b.items || []).map((it) => `<span class="fn-pill">${esc(it)}</span>`).join('')}</div>
+            </div>
+          `).join('')}
+        </div>` : '';
+
+      const essayHtml = essay ? `
+        <div class="fn-essay-grid">
+          <div class="fn-essay-box before">
+            <h4>✕ ${esc(tr(essay.originalTitleVi, essay.originalTitleEn))}</h4>
+            ${(essay.originalParas || []).map((pa) => `<p>${esc(pa)}</p>`).join('')}
+          </div>
+          <div class="fn-essay-box after">
+            <h4>✓ ${esc(tr(essay.improvedTitleVi, essay.improvedTitleEn))}</h4>
+            ${(essay.improvedParas || []).map((pa) => `<p>${esc(pa)}</p>`).join('')}
+          </div>
+        </div>
+        ${(essay.breakdown || []).length ? `
+          <div class="table-scroll fn-table-wrap" style="margin-top:12px;">
+            <table class="fn-table">
+              <thead><tr><th>${tr('Bản gốc', 'Before')}</th><th>${tr('Bản nâng cấp', 'After')}</th><th>${tr('Minh họa', 'Snippet')}</th></tr></thead>
+              <tbody>
+                ${essay.breakdown.map((b) => `
+                  <tr>
+                    <td data-label="${tr('Bản gốc', 'Before')}"><span class="pitfall-wrong">${esc(tr(b.weakVi, b.weakEn))}</span></td>
+                    <td data-label="${tr('Nâng cấp', 'After')}"><span class="pitfall-right">${esc(tr(b.strongVi, b.strongEn))}</span></td>
+                    <td data-label="${tr('Minh họa', 'Snippet')}"><em>${esc(b.example)}</em></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>` : ''}
+      ` : '';
+
+      return `
+        <article class="card fn-section-card">
+          <h3 class="fn-sec-title">${esc(isEn() ? sec.titleEn : `${sec.titleEn} — ${sec.titleVi}`)}</h3>
+          ${(sec.summaryVi || sec.summaryEn) ? `<p class="fn-sec-sub">${esc(tr(sec.summaryVi, sec.summaryEn))}</p>` : ''}
+          ${rowsHtml}${pairsHtml}${badgesHtml}${essayHtml}
+        </article>`;
+    }
+
+    function draw() {
+      const q = searchQ.trim().toLowerCase();
+      const sheet = sheets.find((s) => s.id === activeSheetId) || sheets[0];
+      const sourceSheets = q ? sheets : [sheet];
+      let bodyHtml = '';
+      sourceSheets.forEach((sh) => {
+        const cards = (sh.sections || []).map((sec) => renderSectionHtml(sec, q)).filter(Boolean);
+        if (!cards.length) return;
+        if (q) {
+          bodyHtml += `<div class="fn-search-sheet-head">${esc(sh.icon)} ${tr('Tờ', 'Sheet')} ${sh.num}: ${esc(isEn() ? sh.titleEn : sh.titleVi)}</div>`;
+        }
+        bodyHtml += `<div class="fn-grid">${cards.join('')}</div>`;
+      });
+
+      panel.innerHTML = `
+        <div class="studio-wrap">
+          <div class="card card-blue">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div style="min-width:0;flex:1;">
+                <h2 style="margin:0 0 4px;">${tr('📋 Sổ tay Ngữ pháp & Viết Chuẩn Mỹ (4 Tờ Tra Cứu)', '📋 English Fundamentals Quick Reference (4 Sheets)')}</h2>
+                <p style="margin:0;color:var(--muted);font-size:13.5px;">${esc(tr(sheet.subVi, sheet.subEn))}</p>
+              </div>
+              <button type="button" class="btn btn-sm" id="fnBackBtn">${bi('← Trang chủ', 'Home')}</button>
+            </div>
+            <div class="fn-tabs" role="tablist">
+              ${sheets.map((s) => `
+                <button type="button" class="fn-tab tone-${esc(s.color)} ${!q && s.id === activeSheetId ? 'active' : ''}" data-fnsheet="${esc(s.id)}">
+                  <span>${esc(s.icon)}</span>
+                  <span><strong>${s.num}.</strong> ${esc(tr(s.titleVi, s.titleEn))}</span>
+                </button>
+              `).join('')}
+            </div>
+            <input type="search" id="fnSearchInput" class="vocab-search fn-search" placeholder="${tr('Tìm nhanh trong cả 4 tờ (vd: affect, comma, irony, SOAPSTone, cliché)...', 'Search all 4 sheets (e.g. affect, comma, irony, SOAPSTone)...')}" value="${esc(searchQ)}">
+          </div>
+          ${bodyHtml || `<div class="card" style="text-align:center;padding:28px;color:var(--muted);">${tr('Không tìm thấy mục nào khớp từ khóa này.', 'No matching reference entries found.')}</div>`}
+        </div>
+      `;
+
+      document.getElementById('fnBackBtn').addEventListener('click', hooks.onBack);
+      panel.querySelectorAll('[data-fnsheet]').forEach((b) => b.addEventListener('click', () => {
+        activeSheetId = b.dataset.fnsheet;
+        searchQ = '';
+        draw();
+      }));
+      const si = document.getElementById('fnSearchInput');
+      if (si) si.addEventListener('input', () => {
+        searchQ = si.value;
+        draw();
+        const nf = document.getElementById('fnSearchInput');
+        if (nf) { nf.focus(); nf.setSelectionRange(nf.value.length, nf.value.length); }
+      });
+      panel.querySelectorAll('[data-speak]').forEach((b) => b.addEventListener('click', () => hooks.speak(b.dataset.speak, b)));
+    }
+
+    draw();
+  }
+
   window.EFA_STUDIO = {
     recordSrsReview,
     getDueItems,
@@ -935,6 +1155,7 @@
     renderAudioPlayerView,
     renderIpaView,
     renderGrammarRefView,
-    renderStoriesView
+    renderStoriesView,
+    renderFundamentalsRefView
   };
 })();

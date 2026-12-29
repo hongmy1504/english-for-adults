@@ -379,6 +379,186 @@ window.ENGLISH_STUDIO_DATA = {
         { en: 'Thus, mastering English does not replace your mother tongue—it widens your horizon.', vi: 'Vì thế, thông thạo tiếng Anh không hề thay thế tiếng mẹ đẻ — nó mở rộng chân trời của bạn.' },
         { en: 'Carry both voices proudly wherever life takes you next.', vi: 'Hãy tự hào mang theo cả hai ngôn ngữ đi tới bất cứ nơi nào cuộc đời dẫn lối.' }
       ]
+    },
+    {
+      id: 's11', cefr: 'A1', free: true, emoji: '☂️', bg: '#E0F2FE',
+      titleEn: 'The Lost Umbrella', titleVi: 'Chiếc ô bị quên',
+      summary: 'Chuyện nhỏ ấm áp về lòng tốt giữa trạm tàu điện.',
+      vocab: [{ w: 'station', vi: 'nhà ga' }, { w: 'forget', vi: 'quên' }, { w: 'kind', vi: 'tốt bụng' }, { w: 'polite', vi: 'lịch sự' }],
+      sentences: [
+        { en: 'On Monday morning, the sky turns dark and cloudy.', vi: 'Sáng thứ Hai, bầu trời trở nên tối sầm và nhiều mây.' },
+        { en: 'Noah carries his favorite yellow umbrella to work.', vi: 'Noah mang chiếc ô màu vàng yêu thích đi làm.' },
+        { en: 'When the train arrives, he reads a message on his phone.', vi: 'Khi tàu tới, anh mải đọc một tin nhắn trên điện thoại.' },
+        { en: 'He steps off quickly and leaves the umbrella under his seat.', vi: 'Anh bước xuống thật nhanh và bỏ quên chiếc ô dưới ghế.' },
+        { en: 'Two minutes later, heavy rain begins to fall.', vi: 'Hai phút sau, cơn mưa lớn bắt đầu trút xuống.' },
+        { en: 'Noah sighs and stands near the dry station door.', vi: 'Noah thở dài rồi đứng nép cạnh cánh cửa nhà ga khô ráo.' },
+        { en: 'Suddenly, a kind woman runs up holding a yellow umbrella.', vi: 'Bỗng nhiên, một người phụ nữ tốt bụng chạy tới cầm chiếc ô màu vàng.' },
+        { en: '"Excuse me, did you forget this on the train?" she asks.', vi: '"Xin lỗi, anh có quên chiếc này trên tàu không ạ?" cô hỏi.' },
+        { en: 'Noah smiles warmly and thanks her many times.', vi: 'Noah mỉm cười ấm áp và cảm ơn cô rối rít.' },
+        { en: 'A small polite act turns a wet morning into a bright day.', vi: 'Một hành động nhỏ lịch sự biến buổi sáng ướt át thành ngày thật tươi.' }
+      ]
+    },
+    {
+      id: 's12', cefr: 'A1', free: true, emoji: '🧺', bg: '#DCFCE7',
+      titleEn: 'Saturday at the Farmers’ Market', titleVi: 'Thứ Bảy ở phiên chợ nông sản',
+      summary: 'Học từ vựng đi chợ, hoa quả và giao tiếp thân thiện.',
+      vocab: [{ w: 'basket', vi: 'cái giỏ' }, { w: 'fresh', vi: 'tươi ngon' }, { w: 'price', vi: 'giá tiền' }, { w: 'neighbor', vi: 'hàng xóm' }],
+      sentences: [
+        { en: 'Every Saturday at eight, Emma walks to the park market.', vi: 'Mỗi sáng thứ Bảy lúc 8 giờ, Emma đi bộ ra phiên chợ công viên.' },
+        { en: 'She brings a big cloth basket instead of plastic bags.', vi: 'Cô mang một chiếc giỏ vải lớn thay vì túi ni-lông.' },
+        { en: 'The tables are full of red tomatoes, sweet berries, and herbs.', vi: 'Các quầy bày đầy cà chua đỏ, dâu ngọt và rau thơm.' },
+        { en: 'Emma asks a farmer, "How much are the apples today?"', vi: 'Emma hỏi người nông dân: "Hôm nay táo giá bao nhiêu ạ?"' },
+        { en: '"Three dollars a bag, picked fresh this morning," he replies.', vi: '"Ba đô một túi, mới hái sáng nay thôi," ông đáp.' },
+        { en: 'She buys apples, honey, and a warm loaf of bread.', vi: 'Cô mua táo, mật ong và một ổ bánh mì ấm nóng.' },
+        { en: 'Near the flower stall, she meets her friendly neighbor, Ben.', vi: 'Gần quầy hoa, cô gặp người hàng xóm thân thiện tên Ben.' },
+        { en: 'They sit on a sunny bench and share fresh orange juice.', vi: 'Hai người ngồi trên ghế đá đầy nắng và uống nước cam tươi.' },
+        { en: 'Shopping slowly feels much nicer than rushing through a big store.', vi: 'Đi chợ thong thả thấy dễ chịu hơn hẳn chen chúc trong siêu thị lớn.' },
+        { en: 'Emma walks home happy with dinner ready for the weekend.', vi: 'Emma vui vẻ đi về nhà với nguyên liệu bữa tối cho cuối tuần.' }
+      ]
+    },
+    {
+      id: 's13', cefr: 'A2', free: true, emoji: '✈️', bg: '#FEF9C3',
+      titleEn: 'A Rainy Flight Delay', titleVi: 'Chuyến bay bị trễ ngày mưa',
+      summary: 'Cách giữ bình tĩnh và kết bạn mới ngay ở cổng sân bay.',
+      vocab: [{ w: 'delay', vi: 'trì hoãn' }, { w: 'gate', vi: 'cửa ra máy bay' }, { w: 'passport', vi: 'hộ chiếu' }, { w: 'relax', vi: 'thư giãn' }],
+      sentences: [
+        { en: 'Sam checked the airport screen and saw the word "Delayed."', vi: 'Sam nhìn bảng điện tử sân bay và thấy chữ "Delayed" (Hoãn chuyến).' },
+        { en: 'A summer storm pushed his evening flight back by two hours.', vi: 'Cơn giông mùa hè khiến chuyến bay tối của anh bị lùi hai tiếng.' },
+        { en: 'At first, he felt annoyed because he wanted to sleep early.', vi: 'Ban đầu anh thấy bực vì chỉ muốn về ngủ sớm.' },
+        { en: 'Then he decided to buy tea and open his notebook at Gate 12.', vi: 'Rồi anh quyết định mua trà và mở sổ tay tại Cửa số 12.' },
+        { en: 'Across from him, an older couple tried to read a city map.', vi: 'Đối diện anh, một cặp vợ chồng lớn tuổi đang cố xem bản đồ thành phố.' },
+        { en: 'Sam offered to help them find the fastest train downtown.', vi: 'Sam chủ động giúp họ tìm tuyến tàu nhanh nhất vào trung tâm.' },
+        { en: 'Soon they were laughing over funny stories from past trips.', vi: 'Chẳng mấy chốc cả ba đã cười rôm rả về những chuyến đi vui trước đây.' },
+        { en: 'Before Sam noticed the clock, boarding finally began.', vi: 'Trước khi Sam kịp để ý đồng hồ, loa đã gọi lên máy bay.' },
+        { en: 'The couple thanked him and wished him a smooth journey.', vi: 'Hai bác cảm ơn anh và chúc anh một hành trình suôn sẻ.' },
+        { en: 'Sometimes a delay quietly brings the best part of a trip.', vi: 'Đôi khi sự chậm trễ lại mang đến kỷ niệm đẹp nhất của chuyến đi.' }
+      ]
+    },
+    {
+      id: 's14', cefr: 'A2', free: true, emoji: '📖', bg: '#F3E8FF',
+      titleEn: 'The Borrowed Book', titleVi: 'Cuốn sách đi mượn',
+      summary: 'Những dòng ghi chú bằng bút chì tạo nên sợi dây kết nối đặc biệt.',
+      vocab: [{ w: 'library', vi: 'thư viện' }, { w: 'borrow', vi: 'mượn' }, { w: 'margin', vi: 'lề trang sách' }, { w: 'note', vi: 'ghi chú' }],
+      sentences: [
+        { en: 'Last Friday, Sophie borrowed an old novel from the neighborhood library.', vi: 'Thứ Sáu trước, Sophie mượn một cuốn tiểu thuyết cũ ở thư viện khu phố.' },
+        { en: 'Inside the cover, someone had left a neat folded postcard.', vi: 'Bên trong bìa sách, ai đó để quên một tấm bưu thiếp gấp gọn.' },
+        { en: 'It showed a quiet harbor town painted in soft blue colors.', vi: 'Trên đó vẽ một thị trấn cảng yên bình với sắc xanh dịu nhẹ.' },
+        { en: 'On the back, a short note read: "Keep learning even on slow days."', vi: 'Ở mặt sau có dòng chữ ngắn: "Cứ tiếp tục học dù vào những ngày chậm lại."' },
+        { en: 'Sophie smiled and used the postcard as her bookmark all week.', vi: 'Sophie mỉm cười và dùng tấm bưu thiếp làm thẻ đánh dấu suốt cả tuần.' },
+        { en: 'Whenever she felt stuck at work, those five words encouraged her.', vi: 'Mỗi khi bế tắc trong công việc, dòng chữ ấy lại tiếp thêm động lực.' },
+        { en: 'When she finished the book, she returned it with a second note.', vi: 'Khi đọc xong, cô trả sách kèm theo một lời nhắn thứ hai.' },
+        { en: 'She wrote: "Thank you, stranger — your note brightened my week!"', vi: 'Cô viết: "Cảm ơn người lạ nhé — lời nhắn của bạn làm tuần mình tươi sáng!"' },
+        { en: 'The librarian winked and gently placed it back on the shelf.', vi: 'Cô thủ thư nháy mắt rồi nhẹ nhàng xếp cuốn sách lại lên kệ.' },
+        { en: 'Who knows whose day that tiny postcard will lift next?', vi: 'Ai mà biết tấm bưu thiếp nhỏ ấy sẽ làm vui lòng ai tiếp theo chứ?' }
+      ]
+    },
+    {
+      id: 's15', cefr: 'B1', free: false, emoji: '🍲', bg: '#FFF1E6',
+      titleEn: 'Learning to Cook Without a Recipe', titleVi: 'Học nấu ăn không cần công thức',
+      summary: 'Song song với học tiếng Anh: tự tin thử sai quan trọng hơn hoàn hảo.',
+      vocab: [{ w: 'measure', vi: 'đong đo' }, { w: 'adjust', vi: 'điều chỉnh' }, { w: 'confident', vi: 'tự tin' }, { w: 'flavor', vi: 'hương vị' }],
+      sentences: [
+        { en: 'For years, Alex refused to cook unless a recipe listed exact grams.', vi: 'Suốt nhiều năm, Alex chẳng dám nấu món nào nếu không có công thức chi tiết.' },
+        { en: 'Even a simple soup felt stressful when one spice was missing.', vi: 'Ngay cả nồi súp đơn giản cũng làm anh căng thẳng khi thiếu một loại gia vị.' },
+        { en: 'One weekend, he visited his cousin in a tiny mountain cottage.', vi: 'Một cuối tuần nọ, anh ghé thăm anh họ ở căn nhà nhỏ vùng núi.' },
+        { en: 'There was no scale, no fancy blender, and only five basic ingredients.', vi: 'Ở đó không có cân, không máy xay xịn, chỉ có năm nguyên liệu cơ bản.' },
+        { en: 'His cousin simply tasted as he went and adjusted salt and lime.', vi: 'Người anh họ chỉ vừa nấu vừa nếm rồi tự điều chỉnh muối và chanh.' },
+        { en: '"Recipes are training wheels," he joked while stirring the pot.', vi: '"Công thức chỉ là bánh phụ thôi," anh đùa khi đang khuấy nồi súp.' },
+        { en: 'Alex realized speaking English worked in the exact same way.', vi: 'Alex chợt nhận ra việc nói tiếng Anh cũng vận hành giống hệt thế.' },
+        { en: 'Grammar rules help you start, yet real fluency grows through tasting and adjusting.', vi: 'Ngữ pháp giúp bạn khởi đầu, còn sự trôi chảy lớn lên từ thử và chỉnh.' },
+        { en: 'That evening, their homemade dinner tasted warmer than any restaurant meal.', vi: 'Tối hôm ấy, bữa tối tự nấu ngon và ấm áp hơn bất kỳ nhà hàng nào.' },
+        { en: 'Back home, Alex finally retired his kitchen scale — and stopped fearing mistakes.', vi: 'Về nhà, Alex cất chiếc cân bếp đi — và thôi sợ sai luôn.' }
+      ]
+    },
+    {
+      id: 's16', cefr: 'B1', free: false, emoji: '💻', bg: '#E0E7FF',
+      titleEn: 'The Quiet Coworking Corner', titleVi: 'Góc làm việc chung yên tĩnh',
+      summary: 'Môi trường nhỏ phù hợp giúp tập trung sâu chỉ trong 90 phút.',
+      vocab: [{ w: 'distraction', vi: 'sự xao nhãng' }, { w: 'focus', vi: 'tập trung' }, { w: 'routine', vi: 'nếp quen' }, { w: 'steady', vi: 'đều đặn' }],
+      sentences: [
+        { en: 'Working from home sounded ideal until the laundry kept calling Maria’s name.', vi: 'Làm việc tại nhà nghe lý tưởng cho đến khi đống đồ giặt cứ gọi tên Maria.' },
+        { en: 'Between chat alerts and snack breaks, two hours vanished effortlessly.', vi: 'Giữa thông báo tin nhắn và giờ ăn vặt, hai tiếng trôi vèo trong chớp mắt.' },
+        { en: 'One Tuesday, she booked a wooden desk at a small coworking space.', vi: 'Một ngày thứ Ba, cô đặt thử một bàn gỗ ở không gian làm việc chung nhỏ.' },
+        { en: 'Everyone around her wore headphones and worked with calm focus.', vi: 'Ai nấy xung quanh đều đeo tai nghe và làm việc đầy điềm tĩnh.' },
+        { en: 'She silenced her phone, picked one task, and set a ninety-minute timer.', vi: 'Cô tắt chuông điện thoại, chọn đúng một việc và hẹn giờ chín mươi phút.' },
+        { en: 'Without constant distraction, the hardest report flowed smoothly onto the page.', vi: 'Không còn xao nhãng liên tục, bản báo cáo khó nhất bỗng tuôn chảy mượt mà.' },
+        { en: 'When the timer ended, she stepped outside for a short stretch and sunlight.', vi: 'Khi chuông báo hết giờ, cô bước ra ngoài vươn vai đón nắng nhẹ.' },
+        { en: 'She completed more meaningful work before noon than in two days at home.', vi: 'Cô xong nhiều việc giá trị trước trưa hơn cả hai ngày làm ở nhà cộng lại.' },
+        { en: 'Now she returns to that quiet corner every Tuesday and Thursday morning.', vi: 'Giờ đây cô quay lại góc yên tĩnh ấy mỗi sáng thứ Ba và thứ Năm.' },
+        { en: 'Willpower is tiring, but a thoughtful space makes steady focus feel natural.', vi: 'Gồng bằng ý chí rất mệt, nhưng không gian hợp lý giúp sự tập trung thật tự nhiên.' }
+      ]
+    },
+    {
+      id: 's17', cefr: 'B2', free: false, emoji: '🧭', bg: '#FFE4E6',
+      titleEn: 'The Art of Saying No Politely', titleVi: 'Nghệ thuật từ chối thật khéo',
+      summary: 'Giữ ranh giới lành mạnh ở công sở mà vẫn bảo toàn thiện cảm.',
+      vocab: [{ w: 'boundary', vi: 'ranh giới' }, { w: 'capacity', vi: 'sức chứa / quỹ thời gian' }, { w: 'tactful', vi: 'khéo léo' }, { w: 'priority', vi: 'ưu tiên' }],
+      sentences: [
+        { en: 'Early in his career, Owen agreed to every extra project anyone proposed.', vi: 'Những năm đầu sự nghiệp, Owen gật đầu với mọi dự án phát sinh.' },
+        { en: 'He worried that refusing a request would make him seem unhelpful.', vi: 'Anh sợ rằng từ chối sẽ khiến mình trông thiếu tinh thần hỗ trợ.' },
+        { en: 'Predictably, his calendar overflowed, and the quality of his core work dipped.', vi: 'Đúng như dự đoán, lịch trình quá tải khiến chất lượng việc chính sụt giảm.' },
+        { en: 'A wise mentor taught him a remarkably simple, tactful three-part phrase.', vi: 'Một người hướng dẫn dày dạn chỉ anh công thức từ chối ba bước cực khéo.' },
+        { en: 'First, appreciate the invitation genuinely; second, name your current priority honestly.', vi: 'Đầu tiên trân trọng lời mời thật lòng; thứ hai nói rõ ưu tiên hiện tại.' },
+        { en: 'Third, offer a practical alternative or a realistic future timeline.', vi: 'Thứ ba đưa ra giải pháp thay thế hoặc mốc thời gian khả thi hơn.' },
+        { en: 'When asked to join an unplanned audit, Owen stayed calm and clear.', vi: 'Khi bị nhờ tham gia đợt kiểm tra đột xuất, Owen giữ giọng bình tĩnh, rõ ràng.' },
+        { en: '"I appreciate the trust, yet I’m at capacity until Friday — could we revisit Monday?"', vi: '"Em cảm ơn sự tin tưởng, nhưng lịch em kín đến thứ Sáu — mình xem lại thứ Hai nhé?"' },
+        { en: 'To his surprise, the manager nodded respectfully and adjusted the plan.', vi: 'Thật bất ngờ, sếp gật đầu tôn trọng và tự điều chỉnh lại kế hoạch.' },
+        { en: 'Clear boundaries do not close doors; they protect the promises that matter most.', vi: 'Ranh giới rõ ràng không khép lại cơ hội; chúng bảo vệ những lời hứa quan trọng nhất.' }
+      ]
+    },
+    {
+      id: 's18', cefr: 'B2', free: false, emoji: '🗺️', bg: '#DCFCE7',
+      titleEn: 'Two Tickets to Lisbon', titleVi: 'Hai tấm vé đi Lisbon',
+      summary: 'Chuyến đi đặt gấp nhắc rằng trải nghiệm quý hơn sự trì hoãn vô tận.',
+      vocab: [{ w: 'postpone', vi: 'trì hoãn' }, { w: 'spontaneous', vi: 'ngẫu hứng' }, { w: 'cobblestone', vi: 'đá cuội lát đường' }, { w: 'unforgettable', vi: 'khó quên' }],
+      sentences: [
+        { en: 'Elena and Mark had promised to travel together "when work calmed down."', vi: 'Elena và Mark cứ hẹn nhau đi du lịch "khi nào công việc bớt bận."' },
+        { en: 'Three busy years slipped by, and somehow work never truly calmed down.', vi: 'Ba năm bận rộn trôi qua, và công việc chẳng bao giờ chịu lắng xuống.' },
+        { en: 'One Friday evening, Mark spotted discounted off-season tickets to Lisbon.', vi: 'Một tối thứ Sáu, Mark tình cờ thấy cặp vé ưu đãi mùa thấp điểm đi Lisbon.' },
+        { en: 'Instead of debating for weeks, they made a spontaneous ten-minute decision.', vi: 'Thay vì đắn đo hàng tuần, cả hai chốt quyết định ngẫu hứng chỉ trong mười phút.' },
+        { en: 'Two months later, they were climbing bright yellow trams over cobblestone hills.', vi: 'Hai tháng sau, họ đã ngồi trên chuyến tàu điện vàng leo qua những con dốc lát đá.' },
+        { en: 'Every corner smelled of toasted pastries and salty Atlantic air.', vi: 'Mỗi góc phố đều thoang thoảng hương bánh nướng giòn và gió biển mặn mà.' },
+        { en: 'Far from inbox alerts, they finally remembered how to laugh without checking watches.', vi: 'Xa rời thông báo email, họ nhớ lại cách cười thả ga chẳng cần nhìn đồng hồ.' },
+        { en: 'Surprisingly, nothing at the office collapsed while they were unplugged.', vi: 'Đáng ngạc nhiên là chẳng việc gì ở công ty sụp đổ khi họ tạm ngắt kết nối.' },
+        { en: 'On the flight home, they already blocked their next unforgettable week off.', vi: 'Trên chuyến bay về, họ đã khóa sẵn tuần nghỉ khó quên tiếp theo trên lịch.' },
+        { en: 'Waiting for the perfect season often means postponing life itself.', vi: 'Chờ đợi thời điểm hoàn hảo thường chính là trì hoãn cuộc sống của mình.' }
+      ]
+    },
+    {
+      id: 's19', cefr: 'C1', free: false, emoji: '🎧', bg: '#E0F2FE',
+      titleEn: 'The Invisible Habit of Deep Listening', titleVi: 'Thói quen vô hình của lắng nghe sâu',
+      summary: 'Người thuyết phục giỏi nhất không phải người nói nhiều nhất trong phòng.',
+      vocab: [{ w: 'rebuttal', vi: 'lời phản bác' }, { w: 'underlying', vi: 'ẩn sâu bên dưới' }, { w: 'attuned', vi: 'nhạy bén, đồng điệu' }, { w: 'rapport', vi: 'sự gắn kết tin cậy' }],
+      sentences: [
+        { en: 'In high-stakes meetings, many professionals confuse active listening with rehearsing a rebuttal.', vi: 'Trong cuộc họp căng thẳng, nhiều người nhầm lắng nghe với việc nhẩm sẵn câu phản bác.' },
+        { en: 'While a colleague still speaks, their minds race ahead crafting clever replies.', vi: 'Đồng nghiệp còn chưa nói xong, đầu họ đã chạy trước để soạn lời đáp sắc sảo.' },
+        { en: 'Seasoned negotiators, by contrast, stay fiercely attuned to what goes unsaid.', vi: 'Ngược lại, những nhà đàm phán lão luyện luôn nhạy bén với điều chưa được nói ra.' },
+        { en: 'They notice shifts in pacing, hesitant disclaimers, and recurring concerns.', vi: 'Họ để ý sự đổi nhịp, những câu rào đón do dự và mối lo lặp đi lặp lại.' },
+        { en: 'Rather than interrupting to fix symptoms, they ask calm clarifying questions.', vi: 'Thay vì ngắt lời để vá bề nổi, họ hỏi những câu làm rõ đầy bình tĩnh.' },
+        { en: 'Often, uncovering one underlying fear resolves five surface-level disagreements at once.', vi: 'Nhiều khi chạm trúng một nỗi lo ẩn sâu sẽ hóa giải cùng lúc năm bất đồng bề mặt.' },
+        { en: 'This quiet discipline builds durable rapport faster than any dazzling slide deck.', vi: 'Kỷ luật thầm lặng này xây dựng niềm tin bền vững nhanh hơn mọi bộ slide hào nhoáng.' },
+        { en: 'People rarely resist a proposal when they feel genuinely understood first.', vi: 'Người ta hiếm khi chống lại một đề xuất khi họ cảm thấy mình đã được thấu hiểu.' },
+        { en: 'Speaking clearly earns polite attention; listening deeply earns lasting influence.', vi: 'Nói rõ ràng giúp bạn được chú ý; lắng nghe sâu giúp bạn có sức ảnh hưởng bền lâu.' },
+        { en: 'Tomorrow, try pausing two full seconds before responding — notice what changes.', vi: 'Ngày mai hãy thử lặng yên đủ hai giây trước khi đáp — bạn sẽ thấy điều khác biệt.' }
+      ]
+    },
+    {
+      id: 's20', cefr: 'C2', free: false, emoji: '🏛️', bg: '#FEF9C3',
+      titleEn: 'Why Great Ideas Need Quiet Rooms', titleVi: 'Vì sao ý tưởng lớn cần căn phòng yên tĩnh',
+      summary: 'Chiều sâu tư duy chỉ nảy nở khi ta bảo vệ được khoảng trống sáng tạo.',
+      vocab: [{ w: 'cacophony', vi: 'âm thanh hỗn tạp' }, { w: 'incubation', vi: 'sự ấp ủ ý tưởng' }, { w: 'synthesis', vi: 'sự tổng hợp' }, { w: 'lucid', vi: 'sáng tỏ, mạch lạc' }],
+      sentences: [
+        { en: 'We inhabit an era that mistakes constant visibility for intellectual rigor.', vi: 'Chúng ta sống trong thời đại hay nhầm sự hiện diện liên tục với chiều sâu tư duy.' },
+        { en: 'Yet history’s most enduring breakthroughs seldom emerged from crowded status meetings.', vi: 'Song những đột phá bền bỉ nhất hiếm khi nảy sinh giữa các cuộc họp báo cáo ồn ào.' },
+        { en: 'Original synthesis demands long, unhurried stretches of quiet incubation.', vi: 'Sự tổng hợp nguyên bản đòi hỏi những khoảng thời gian dài yên tĩnh để ấp ủ ý tưởng.' },
+        { en: 'When digital cacophony fragments every hour, thought stays trapped in shallow loops.', vi: 'Khi tiếng ồn số xé vụn từng giờ, tư duy bị giam trong những vòng lặp nông cạn.' },
+        { en: 'Solitude is not aloofness; it is the workshop where raw intuition matures into lucid prose.', vi: 'Ở một mình không phải xa cách; đó là xưởng rèn nơi trực giác hóa thành tư tưởng sáng rõ.' },
+        { en: 'Notably, teams that protect silent reading time before debating make sharper choices.', vi: 'Đáng chú ý là những nhóm giữ giờ đọc thầm trước khi tranh luận luôn quyết định sắc hơn.' },
+        { en: 'Ideas cease competing by volume and begin standing strictly on their merit.', vi: 'Ý tưởng thôi đua nhau bằng độ lớn giọng nói mà đứng vững thuần túy bằng giá trị thật.' },
+        { en: 'True eloquence often reflects hours of quiet editing no audience ever witnesses.', vi: 'Sự hùng biện đích thực thường phản ánh nhiều giờ gọt giũa âm thầm chẳng ai thấy.' },
+        { en: 'Guard one quiet hour each day as fiercely as you guard an executive briefing.', vi: 'Hãy bảo vệ một giờ yên tĩnh mỗi ngày quyết liệt như giữ lịch họp với lãnh đạo.' },
+        { en: 'In a world shouting for attention, the calmest mind frequently leaves the deepest mark.', vi: 'Giữa thế giới gào thét giành sự chú ý, tâm trí điềm tĩnh thường để lại dấu ấn sâu nhất.' }
+      ]
     }
   ]
 };

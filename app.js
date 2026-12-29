@@ -40,6 +40,10 @@
   let vocabCatFilter = 'all';
   let vocabQuery = '';
   let vocabCompactMode = true;
+  let vocabMapOpen = true;
+  let homeToolsOpen = false;
+  let showDiagVi = false;
+  let showReadVi = false;
   let learnDeckMode = true;
   let learnCardIdx = 0;
   let readingFocusMode = true;
@@ -690,13 +694,13 @@
     [/\b(good night|sleep|bed|pillow|dream)\b/i, '🌙', '#E0E7FF'],
     [/\b(evening|sunset|dusk)\b/i, '🌆', '#FFEDD5'],
     [/\b(hello|hi|bye|greeting|greet|welcome|goodbye|farewell)\b/i, '👋', '#DBEAFE'],
-    [/\b(thank|thanks|grateful|gratitude|appreciat)\b/i, '🙏', '#DCFCE7'],
-    [/\b(sorry|excuse|apolog)\b/i, '🙇', '#FEF9C3'],
+    [/\b(thank|thanks|grateful|gratitude|appreciat)\b/i, '💐', '#DCFCE7'],
+    [/\b(sorry|excuse|apolog)\b/i, '🕊️', '#FEF9C3'],
     [/\b(nice to meet|introduce|handshake|agree|deal|contract|negotiate|partner)\b/i, '🤝', '#DBEAFE'],
     [/\b(yes|correct|right|true|approve|accept|confirm|check|ready)\b/i, '✅', '#DCFCE7'],
     [/\b(no|not|wrong|false|deny|refuse|forbid|ban|avoid|cancel)\b/i, '⛔', '#FEE2E2'],
-    [/\b(i am|me|myself|person|individual|self)\b/i, '🙋', '#EFF6FF'],
-    [/\b(you|your)\b/i, '🫵', '#EFF6FF'],
+    [/\b(i am|me|myself|person|individual|self)\b/i, '🌟', '#EFF6FF'],
+    [/\b(you|your)\b/i, '👉', '#EFF6FF'],
     [/\b(family|parents|household)\b/i, '👨‍👩‍👧‍👦', '#FCE7F3'],
     [/\b(mother|mom|mama)\b/i, '👩', '#FCE7F3'],
     [/\b(father|dad|papa)\b/i, '👨', '#DBEAFE'],
@@ -773,8 +777,8 @@
     [/\b(speak|talk|say|tell|ask|answer|reply|question|dialogue|discuss|debate|chat|voice|speech|pronounc|vowel|consonant|syllable|letter|word|language|english|bilingual|multilingual|translate|register|dialect|nói|hỏi)\b/i, '💬', '#DBEAFE'],
     [/\b(listen|hear|audio|ear|sound|noise|quiet|silence|calm)\b/i, '👂', '#E0F2FE'],
     [/\b(eye|see|look|watch|view|visible|observe|notice|focus|attention|perspective|vision)\b/i, '👁️', '#F3E8FF'],
-    [/\b(happy|glad|joy|cheerful|smile|fun|enjoy|pleasant|nice|wonderful|great|good|fantastic|proud|celebrat)\b/i, '😊', '#DCFCE7'],
-    [/\b(sad|cry|grief|sorry|lonely|disappoint|regret|worry|anxious|fear|afraid|stress|tired|exhaust|burnout|sick|pain|hurt|ill|fever|headache)\b/i, '😟', '#FEE2E2'],
+    [/\b(happy|glad|joy|cheerful|smile|fun|enjoy|pleasant|nice|wonderful|great|good|fantastic|proud|celebrat)\b/i, '🌈', '#DCFCE7'],
+    [/\b(sad|cry|grief|sorry|lonely|disappoint|regret|worry|anxious|fear|afraid|stress|tired|exhaust|burnout|sick|pain|hurt|ill|fever|headache)\b/i, '🌧️', '#FEE2E2'],
     [/\b(angry|mad|upset|frustrat|conflict|argue|problem|crisis|risk|danger|error|mistake|fail|trap)\b/i, '⚠️', '#FFEDD5'],
     [/\b(busy|hurry|fast|quick|rush|urgent|active|hardworking|effort|work)\b/i, '⚡', '#FEF3C7'],
     [/\b(idea|think|thought|mind|brain|know|understand|learn|study|memory|insight|wisdom|logic|reason|reflect|concept|theory|hypothesis|research|science|academic)\b/i, '💡', '#FEF9C3'],
@@ -783,9 +787,15 @@
     [/\b(news|media|newspaper|journal|press|article|report|publish|source|cite|reference|archive|review)\b/i, '📰', '#F1F5F9'],
     [/\b(culture|tradition|history|heritage|myth|festival|flag|custom|văn hóa|truyền thống)\b/i, '🌍', '#DBEAFE'],
     [/\b(law|legal|contract|clause|liability|statute|tuân thủ|pháp lý|hợp đồng)\b/i, '⚖️', '#E0E7FF'],
-    [/\b(clothes|shirt|pants|jacket|shoes|hat|mặc|áo|quần)\b/i, '👕', '#FCE7F3'],
+    [/\b(clothes|shirt|pants|jacket|shoes|hat|mặc áo|mặc đồ|trang phục|áo|quần)\b/i, '👕', '#FCE7F3'],
     [/\b(travel|passport|luggage|airport|hộ chiếu|hành lý)\b/i, '🧳', '#E0F2FE'],
     [/\b(health|fever|medicine|thuốc|bệnh|sức khỏe)\b/i, '🩺', '#DCFCE7'],
+    [/\b(although|even though|though|despite|in spite|however|nevertheless|nonetheless|whereas|yet|tuy nhiên|bất chấp)\b/i, '🔀', '#F3E8FF'],
+    [/\b(because|since|due to|owing to|therefore|consequently|as a result|thus|nguyên nhân|kết quả|vì vậy)\b/i, '🔗', '#DBEAFE'],
+    [/\b(moreover|furthermore|besides|in addition|additionally|apart from|also|bổ sung|ngoài ra)\b/i, '➕', '#DCFCE7'],
+    [/\b(unless|provided|as long as|so that|in order to|in case|otherwise|điều kiện|mục đích|trừ khi)\b/i, '🧭', '#FEF9C3'],
+    [/\b(corner|intersection|crossroad|góc đường|ngã tư)\b/i, '📍', '#FFE4E6'],
+    [/\b(shelf|rack|cabinet|drawer|cái kệ|ngăn kéo)\b/i, '🗄️', '#FEF3C7'],
     [/\b(clock|wait|stay|continue|forever|always|still|already|again|repeat|daily|routine)\b/i, '🔄', '#E0F2FE'],
     [/\b(big|large|huge|tall|long|broad|wide|grow|increase|expand|rise|strong|power)\b/i, '📈', '#DCFCE7'],
     [/\b(small|tiny|little|short|narrow|drop|decrease|reduce|weak|limit|rare|few)\b/i, '📉', '#FEE2E2'],
@@ -794,7 +804,29 @@
     [/\b(compare|contrast|balance|equal|differ|same|both|either|synthesis|connect|link|relation|between|dialogue)\b/i, '🔀', '#F3E8FF']
   ];
 
-  const FALLBACK_BG = ['#EFF6FF', '#F0FDF4', '#FFF7ED', '#F5F3FF', '#ECFEFF', '#FEF9C3'];
+  const FALLBACK_BG = ['#EFF6FF', '#F0FDF4', '#FFF7ED', '#F5F3FF', '#ECFEFF', '#FEF9C3', '#FFE4E6', '#E0E7FF'];
+  const CUTE_FALLBACK_ICONS = ['✨', '🔖', '💎', '🧭', '📌', '🌿', '🔮', '📎', '🪶', '🏷️', '🧩', '🎈', '⭐', '🎀', '🍀', '🔔', '🪴', '🧸', '🎨', '📘', '🪁', '🌙', '🌸', '💡'];
+
+  function renderPublicSignSvg(word) {
+    const k = String(word || '').toLowerCase().trim();
+    const s = (bg, inner) => `<svg viewBox="0 0 64 64" width="100%" height="100%" role="img" aria-label="${esc(word)}" style="display:block;border-radius:10px;background:${bg};">${inner}</svg>`;
+    if (k.includes('authorized personnel')) return s('#FEE2E2', '<circle cx="32" cy="32" r="24" fill="#DC2626"/><rect x="14" y="27" width="36" height="10" rx="3" fill="#FFF"/>');
+    if (k.includes('out of order')) return s('#FEF3C7', '<polygon points="32,8 58,54 6,54" fill="#FBBF24" stroke="#92400E" stroke-width="3" stroke-linejoin="round"/><rect x="29" y="23" width="6" height="16" rx="3" fill="#1F2937"/><circle cx="32" cy="46" r="3.5" fill="#1F2937"/>');
+    if (k.includes('keep clear')) return s('#FEE2E2', '<rect x="8" y="18" width="48" height="28" rx="6" fill="#DC2626"/><rect x="12" y="22" width="40" height="20" rx="4" fill="#FFF"/><text x="32" y="36" text-anchor="middle" font-size="10.5" font-weight="900" fill="#DC2626">CLEAR</text>');
+    if (k.includes('mind the gap')) return s('#FEF9C3', '<polygon points="32,9 57,53 7,53" fill="#FACC15" stroke="#1F2937" stroke-width="3" stroke-linejoin="round"/><rect x="14" y="42" width="14" height="5" fill="#1F2937"/><rect x="36" y="42" width="14" height="5" fill="#1F2937"/><path d="M29 22l4 10-5 7" stroke="#1F2937" stroke-width="3" fill="none" stroke-linecap="round"/>');
+    if (k.includes('do not disturb')) return s('#DBEAFE', '<path d="M26 10h12c3 0 5 2 5 5v4H21v-4c0-3 2-5 5-5z" fill="#1D4ED8"/><rect x="18" y="19" width="28" height="35" rx="7" fill="#2563EB"/><circle cx="32" cy="36" r="9" fill="#FFF"/><rect x="26" y="34" width="12" height="4" rx="2" fill="#DC2626"/>');
+    if (k.includes('emergency exit')) return s('#DCFCE7', '<rect x="8" y="12" width="48" height="40" rx="7" fill="#15803D"/><rect x="22" y="18" width="20" height="28" rx="2" fill="#FFF"/><path d="M35 32h11m-4-4l4 4-4 4" stroke="#15803D" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="26" r="3" fill="#15803D"/><path d="M28 30v9l-4 4m4-4l4 4" stroke="#15803D" stroke-width="2.5" stroke-linecap="round"/>');
+    if (k.includes('wet floor')) return s('#FEF9C3', '<polygon points="32,8 56,54 8,54" fill="#FACC15" stroke="#854D0E" stroke-width="3" stroke-linejoin="round"/><circle cx="29" cy="23" r="3.5" fill="#1F2937"/><path d="M29 27l-5 9 9 2-3 8" stroke="#1F2937" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M18 47c4-3 8-3 12 0s8 3 12 0" stroke="#0284C7" stroke-width="2.5" fill="none"/>');
+    if (k.includes('no tailgating')) return s('#FEE2E2', '<circle cx="32" cy="32" r="24" fill="#FFF" stroke="#DC2626" stroke-width="6"/><rect x="16" y="29" width="14" height="9" rx="2" fill="#1F2937"/><rect x="34" y="29" width="14" height="9" rx="2" fill="#1F2937"/><line x1="16" y1="48" x2="48" y2="16" stroke="#DC2626" stroke-width="5"/>');
+    if (k.includes('fasten seatbelt')) return s('#E0F2FE', '<rect x="10" y="10" width="44" height="44" rx="10" fill="#0369A1"/><path d="M18 46L46 18" stroke="#FFF" stroke-width="7" stroke-linecap="round"/><rect x="24" y="24" width="16" height="16" rx="3" fill="#38BDF8" stroke="#FFF" stroke-width="2.5"/>');
+    if (k.includes('customs declaration')) return s('#E0E7FF', '<rect x="12" y="12" width="40" height="40" rx="8" fill="#1E3A8A"/><rect x="20" y="20" width="24" height="26" rx="3" fill="#FFF"/><line x1="25" y1="28" x2="39" y2="28" stroke="#1E3A8A" stroke-width="2.5"/><line x1="25" y1="34" x2="39" y2="34" stroke="#1E3A8A" stroke-width="2.5"/><path d="M25 40l4 3 8-5" stroke="#16A34A" stroke-width="2.5" fill="none"/>');
+    if (k.includes('fragile')) return s('#FEE2E2', '<rect x="12" y="10" width="40" height="44" rx="8" fill="#FFF" stroke="#DC2626" stroke-width="3"/><path d="M22 18h20l-2 13c-1 5-4 8-8 8s-7-3-8-8l-2-13z" fill="#DC2626"/><path d="M32 18l-4 7 5 3-3 6" stroke="#FFF" stroke-width="2" fill="none"/><line x1="32" y1="39" x2="32" y2="47" stroke="#DC2626" stroke-width="3"/><line x1="24" y1="47" x2="40" y2="47" stroke="#DC2626" stroke-width="3"/>');
+    if (k.includes('queue here')) return s('#DBEAFE', '<rect x="8" y="12" width="48" height="40" rx="8" fill="#1D4ED8"/><circle cx="22" cy="26" r="4" fill="#FFF"/><circle cx="32" cy="26" r="4" fill="#FFF"/><circle cx="42" cy="26" r="4" fill="#FFF"/><rect x="19" y="32" width="6" height="12" rx="2" fill="#FFF"/><rect x="29" y="32" width="6" height="12" rx="2" fill="#FFF"/><rect x="39" y="32" width="6" height="12" rx="2" fill="#FFF"/>');
+    if (k.includes('check-in counter')) return s('#E0F2FE', '<rect x="8" y="12" width="48" height="40" rx="8" fill="#0284C7"/><path d="M18 30h28v12H18z" fill="#FFF"/><circle cx="32" cy="22" r="5" fill="#FFF"/><path d="M24 36h16" stroke="#0284C7" stroke-width="2.5"/>');
+    if (k.includes('baggage claim')) return s('#E0E7FF', '<rect x="8" y="12" width="48" height="40" rx="8" fill="#4338CA"/><rect x="20" y="25" width="24" height="18" rx="3" fill="#FFF"/><path d="M27 25v-4a3 3 0 013-3h4a3 3 0 013 3v4" stroke="#FFF" stroke-width="2.5" fill="none"/><line x1="14" y1="47" x2="50" y2="47" stroke="#A5B4FC" stroke-width="3" stroke-linecap="round"/>');
+    if (k.includes('pedestrian crossing')) return s('#DBEAFE', '<polygon points="32,8 57,54 7,54" fill="#2563EB" stroke="#1E3A8A" stroke-width="2.5" stroke-linejoin="round"/><circle cx="32" cy="24" r="3.5" fill="#FFF"/><path d="M32 29l-4 10m4-10l5 10" stroke="#FFF" stroke-width="3" stroke-linecap="round"/><rect x="16" y="45" width="6" height="4" fill="#FFF"/><rect x="29" y="45" width="6" height="4" fill="#FFF"/><rect x="42" y="45" width="6" height="4" fill="#FFF"/>');
+    return '';
+  }
 
   function getVisualForWord(meaning, fiWord) {
     const hay = `${meaning || ''} ${fiWord || ''}`;
@@ -802,110 +834,23 @@
       const [rx, icon, bg] = VISUAL_RULES[i];
       if (rx.test(hay)) return { icon, bg };
     }
-    const clean = (fiWord || meaning || 'Fi').replace(/[^A-Za-zÅÄÖåäö]/g, '');
-    const letter = (clean.slice(0, 2) || 'Fi').toUpperCase();
     let hash = 0;
     for (let i = 0; i < hay.length; i++) hash = (hash * 31 + hay.charCodeAt(i)) | 0;
-    return { icon: letter, bg: FALLBACK_BG[Math.abs(hash) % FALLBACK_BG.length], isText: true };
+    const idx = Math.abs(hash);
+    return { icon: CUTE_FALLBACK_ICONS[idx % CUTE_FALLBACK_ICONS.length], bg: FALLBACK_BG[idx % FALLBACK_BG.length] };
   }
 
   function renderPicTile(item, lg) {
-    const v = getVisualForWord(item.meaning, item.word);
-    const cacheKey = photoKey(item);
-    const cachedUrl = cacheKey ? PHOTO_CACHE[cacheKey] : '';
+    const signSvg = renderPublicSignSvg(item && item.word);
     const cls = lg ? 'pic-tile lg' : 'pic-tile';
-    if (cachedUrl && cachedUrl !== 'none') {
-      return `<div class="${cls}" style="background:${v.bg}" data-auto-photo="${item.n}"><img src="${esc(cachedUrl)}" alt="${esc(item.word)}" loading="lazy"></div>`;
+    if (signSvg) {
+      return `<div class="${cls} sign-tile">${signSvg}</div>`;
     }
-    const fontStyle = v.isText ? `font-size:${lg ? 32 : 18}px;font-weight:800;color:#1E40AF;` : '';
-    return `<div class="${cls}" style="background:${v.bg};${fontStyle}" data-auto-photo="${item.n}">${esc(v.icon)}</div>`;
+    const v = getVisualForWord(item.meaning, item.word);
+    return `<div class="${cls}" style="background:${v.bg};">${esc(v.icon)}</div>`;
   }
 
-  const SKIP_PHOTO_WORDS = new Set(['am','is','are','was','were','be','been','being','the','a','an','of','in','on','at','to','for','by','with','from','into','onto','not','no','yes','very','so','too','if','or','and','but','as','it','he','she','we','they','you','me','my','your','his','her','our','their','this','that','these','those','do','does','did','can','could','will','would','shall','should','may','might','must','have','has','had','there','here','who','what','where','when','why','how','which']);
-
-  function photoKey(item) {
-    let w = String((item && item.word) || '')
-      .replace(/\*\*/g, '')
-      .replace(/\*/g, '')
-      .replace(/\/[^/]*\//g, '')
-      .replace(/\([^)]*\)/g, '')
-      .split(/[\/,;–—]/)[0]
-      .replace(/^(to|a|an|the)\s+/i, '')
-      .replace(/[?!.:'"]/g, '')
-      .trim()
-      .toLowerCase();
-    if (!w || w.length < 3 || SKIP_PHOTO_WORDS.has(w)) return '';
-    if (w.split(/\s+/).length > 2) return '';
-    return w;
-  }
-
-  const photoQueue = [];
-  let activePhotoFetches = 0;
-  function drainPhotoQueue() {
-    while (activePhotoFetches < 3 && photoQueue.length > 0) {
-      const job = photoQueue.shift();
-      if (!job || !document.body.contains(job.tileEl)) continue;
-      if (PHOTO_CACHE[job.key]) {
-        if (PHOTO_CACHE[job.key] !== 'none') {
-          job.tileEl.innerHTML = `<img src="${esc(PHOTO_CACHE[job.key])}" alt="${esc(job.word)}" loading="lazy">`;
-        }
-        continue;
-      }
-      activePhotoFetches++;
-      fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(job.key)}`)
-        .then(r => (r.ok ? r.json() : null))
-        .then(data => {
-          const thumb = data && data.thumbnail && data.thumbnail.source;
-          PHOTO_CACHE[job.key] = thumb || 'none';
-          savePhotoCache();
-          if (thumb && document.body.contains(job.tileEl)) {
-            job.tileEl.innerHTML = `<img src="${esc(thumb)}" alt="${esc(job.word)}" loading="lazy">`;
-          }
-        })
-        .catch(() => { PHOTO_CACHE[job.key] = 'none'; })
-        .finally(() => {
-          activePhotoFetches--;
-          setTimeout(drainPhotoQueue, 45);
-        });
-    }
-  }
-
-  function scheduleAutoPhotos(container, items) {
-    if (!container || !items || !items.length) return;
-    const byId = new Map();
-    items.forEach(it => byId.set(String(it.n), it));
-    const tiles = Array.from(container.querySelectorAll('[data-auto-photo]'));
-    if (!tiles.length) return;
-
-    function queueTile(tile) {
-      const item = byId.get(tile.dataset.autoPhoto);
-      if (!item) return;
-      const key = photoKey(item);
-      if (!key) return;
-      if (PHOTO_CACHE[key]) {
-        if (PHOTO_CACHE[key] !== 'none' && !tile.querySelector('img')) {
-          tile.innerHTML = `<img src="${esc(PHOTO_CACHE[key])}" alt="${esc(item.word)}" loading="lazy">`;
-        }
-        return;
-      }
-      photoQueue.push({ key, word: item.word, tileEl: tile });
-      drainPhotoQueue();
-    }
-
-    if ('IntersectionObserver' in window) {
-      const io = new IntersectionObserver((entries) => {
-        entries.forEach(en => {
-          if (en.isIntersecting) {
-            io.unobserve(en.target);
-            queueTile(en.target);
-          }
-        });
-      }, { rootMargin: '240px' });
-      tiles.forEach(t => io.observe(t));
-    } else {
-      tiles.slice(0, 18).forEach(queueTile);
-    }
-  }
+  function scheduleAutoPhotos() {}
 
   /* ================= Markdown Renderer ================= */
   function inlineMd(text) {
@@ -931,7 +876,7 @@
 
   const UNIT_ICONS = {
     1: '🗣️', 2: '👋', 3: '🎒', 4: '🧺', 5: '👨‍👩‍👧‍👦', 6: '🌍', 7: '👕', 8: '💳', 9: '⏰', 10: '🏡',
-    11: '🩺', 12: '😊', 13: '🎚️', 14: '☀️', 15: '🎨', 16: '🏨', 17: '🌤️', 18: '🙏', 19: '🍽️', 20: '🏅',
+    11: '🩺', 12: '🌼', 13: '🎚️', 14: '☀️', 15: '🎨', 16: '🏨', 17: '🌤️', 18: '💌', 19: '🍽️', 20: '🏅',
     21: '🏃', 22: '🛠️', 23: '🧭', 24: '🔄', 25: '📏', 26: '🍎', 27: '⚖️', 28: '🪞', 29: '🔀', 30: '👯',
     31: '🕰️', 32: '📆', 33: '🔑', 34: '🗝️', 35: '📖', 36: '✈️', 37: '🗺️', 38: '⏳', 39: '📊', 40: '💊',
     41: '🎩', 42: '🧩', 43: '🌲', 44: '🏦', 45: '🥈',
@@ -941,8 +886,8 @@
     76: '💼', 77: '🎯', 78: '🏢', 79: '📹', 80: '🧳', 81: '💹', 82: '📣', 83: '🎧', 84: '🤝', 85: '✉️',
     86: '📩', 87: '🚨', 88: '📝', 89: '✍️', 90: '🎭', 91: '👀', 92: '🔍', 93: '📌', 94: '🗽', 95: '✨',
     96: '🦉', 97: '🎉', 98: '🫧', 99: '🖥️', 100: '🏆',
-    101: '🙃', 102: '⌛', 103: '🔦', 104: '🕵️', 105: '🧵', 106: '🔬', 107: '✒️', 108: '🎙️', 109: '🔥', 110: '😎',
-    111: '🎵', 112: '🎸', 113: '😂', 114: '💭', 115: '📚', 116: '🧐', 117: '📜', 118: '🛡️', 119: '🧑‍⚖️', 120: '🥇',
+    101: '🎡', 102: '⌛', 103: '🔦', 104: '🕵️', 105: '🧵', 106: '🔬', 107: '✒️', 108: '🎙️', 109: '🔥', 110: '📻',
+    111: '🎵', 112: '🎸', 113: '🎪', 114: '💭', 115: '📚', 116: '🧾', 117: '📜', 118: '🛡️', 119: '🧑‍⚖️', 120: '🥇',
     121: '🌊', 122: '💫', 123: '🚀', 124: '🕊️', 125: '💎', 126: '🌐', 127: '🤖', 128: '🧠', 129: '♻️', 130: '🧬',
     131: '👔', 132: '♟️', 133: '🧯', 134: '🎤', 135: '🌏', 136: '📰', 137: '🦊', 138: '🚩', 139: '🏮', 140: '👑'
   };
@@ -1041,6 +986,7 @@
       // Table
       if (tr.startsWith('|') && i + 1 < lines.length && isSepRow(lines[i + 1])) {
         const headers = splitRow(tr);
+        const plainHeaders = headers.map(h => h.replace(/\*\*/g, '').replace(/\*/g, '').replace(/`/g, '').trim());
         i += 2;
         const rows = [];
         while (i < lines.length && lines[i].trim().startsWith('|')) {
@@ -1052,7 +998,7 @@
         html += '</tr></thead><tbody>';
         rows.forEach(r => {
           html += '<tr>';
-          r.forEach(c => { html += `<td>${processBlanks(inlineMd(c))}</td>`; });
+          r.forEach((c, ci) => { html += `<td data-label="${esc(plainHeaders[ci] || '')}">${processBlanks(inlineMd(c))}</td>`; });
           html += '</tr>';
         });
         html += '</tbody></table></div>';
@@ -1073,7 +1019,8 @@
 
       // Ordered list
       if (/^\d+\.\s+/.test(tr)) {
-        html += '<ol>';
+        const startNum = parseInt(tr.match(/^(\d+)\./)[1], 10) || 1;
+        html += startNum > 1 ? `<ol start="${startNum}">` : '<ol>';
         while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
           const item = lines[i].trim().replace(/^\d+\.\s+/, '');
           html += `<li>${processBlanks(inlineMd(item))}</li>`;
@@ -1363,47 +1310,41 @@
     const starLabels = ['', '⭐', '⭐⭐', '⭐⭐⭐', '⭐⭐⭐⭐', '⭐⭐⭐⭐⭐', '👑'];
 
     main.innerHTML = `
-      <section class="cozy-hero">
+      <section class="cozy-hero cozy-hero-slim">
         <div class="cozy-title-row">
           <h1>📚 English for Adults</h1>
           <span class="cozy-cefr-pill">A1 → C2</span>
+          ${state.streak > 0 ? `<span class="streak-pill">🔥 ${state.streak} ${tr('ngày', 'd')}</span>` : ''}
         </div>
-        <p class="cozy-tagline">${tr('Chọn cấp độ, chạm một thẻ bài — học nhẹ nhàng từng bước nhỏ mỗi ngày.', 'Pick your level, tap a unit card — learn step by step every day.')}</p>
-        <div class="cozy-tools-row">
+        <p class="cozy-slim-meta">${tr('Đã xong', 'Done')} <strong>${doneCount}/${CATALOG.totalUnits}</strong> ${tr('bài', 'units')} (${pct}%) · ${tr('Thuộc', 'Mastered')} <strong>${masteredCount.toLocaleString()}</strong> / ${CATALOG.totalWords.toLocaleString()} ${tr('từ', 'words')}</p>
+        <div class="cozy-tools-row cozy-primary-row">
           <button class="btn btn-primary" id="resumeBtn">▶ ${bi(doneCount > 0 ? 'Tiếp tục' : 'Bắt đầu', doneCount > 0 ? 'Resume' : 'Start')} Unit ${lastU.id}</button>
-          <button class="btn btn-orange" id="openSwipeBtn">👆 ${bi('Quẹt 3 phút', '3-Min Swipe')}${(window.EFA_STUDIO && window.EFA_STUDIO.getSrsStats().dueCount > 0) ? ` (${window.EFA_STUDIO.getSrsStats().dueCount})` : ''}</button>
-          <button class="btn" id="openAudioBtn">🎧 ${bi('Nghe rảnh tay', 'Audio')}</button>
-          <button class="btn btn-green" id="openPlacementBtn">🎯 ${bi('Test trình độ', 'Placement')}</button>
-          ${state.streak > 0 ? `<span class="streak-pill">🔥 ${state.streak} ${tr('ngày', 'days')}</span>` : ''}
+          <button class="btn ${homeToolsOpen ? 'btn-orange' : ''}" id="toggleToolsDrawerBtn" type="button" aria-expanded="${homeToolsOpen ? 'true' : 'false'}">🧰 ${bi('Tiện ích học tập', 'Study Tools')} <span class="drawer-caret">${homeToolsOpen ? '▴' : '▾'}</span></button>
         </div>
-        <div class="cozy-tools-row" style="margin-top:-4px;">
-          <button class="btn btn-sm" id="openIpaBtn">🗣️ ${bi('44 âm IPA', 'IPA')}</button>
-          <button class="btn btn-sm" id="openGrammarRefBtn">⚡ ${bi('12 Thì &amp; Bất quy tắc', 'Tenses &amp; Verbs')}</button>
-          <button class="btn btn-sm" id="openStoriesBtn">📖 ${bi('Truyện song ngữ', 'Stories')}</button>
-          <button class="btn btn-sm" id="openCheatsheetBtn">⚡ ${bi('Tủ công sở 3s', 'Phrasebook')}</button>
-          <button class="btn btn-sm" id="openPitfallBtn">🩺 ${bi('695 lỗi Vietlish', 'Traps')}</button>
-          <button class="btn btn-sm" id="openCertBtn">🏆 ${bi('Chứng nhận', 'Certs')}</button>
-        </div>
-        <div class="cozy-mini-stats">
-          <span class="mini-stat-pill">${tr('Đã xong', 'Done')} <strong>${doneCount}/${CATALOG.totalUnits}</strong> ${tr('bài', 'units')} (${pct}%)</span>
-          <span class="mini-stat-pill">${tr('Đã thuộc', 'Mastered')} <strong>${masteredCount.toLocaleString()}</strong> / ${CATALOG.totalWords.toLocaleString()} ${tr('từ', 'words')}</span>
+        <div id="homeToolsDrawer" class="home-tools-drawer ${homeToolsOpen ? '' : 'hidden'}">
+          <button class="home-tool-tile" id="openSwipeBtn" type="button"><span>👆</span><strong>${bi('Quẹt 3 phút', '3-Min Swipe')}</strong>${(window.EFA_STUDIO && window.EFA_STUDIO.getSrsStats().dueCount > 0) ? `<small class="tool-due">${window.EFA_STUDIO.getSrsStats().dueCount}</small>` : ''}</button>
+          <button class="home-tool-tile" id="openAudioBtn" type="button"><span>🎧</span><strong>${bi('Nghe rảnh tay', 'Audio Player')}</strong></button>
+          <button class="home-tool-tile" id="openPlacementBtn" type="button"><span>🎯</span><strong>${bi('Test trình độ', 'Placement Test')}</strong></button>
+          <button class="home-tool-tile" id="openFundamentalsBtn" type="button"><span>📋</span><strong>${bi('Sổ tay 4 tờ', 'Quick Ref')}</strong></button>
+          <button class="home-tool-tile" id="openIpaBtn" type="button"><span>🗣️</span><strong>${bi('44 âm IPA', 'IPA Chart')}</strong></button>
+          <button class="home-tool-tile" id="openGrammarRefBtn" type="button"><span>⚡</span><strong>${bi('12 Thì & Bất quy tắc', 'Tenses & Verbs')}</strong></button>
+          <button class="home-tool-tile" id="openStoriesBtn" type="button"><span>📖</span><strong>${bi('Truyện song ngữ (20)', '20 Stories')}</strong></button>
+          <button class="home-tool-tile" id="openCheatsheetBtn" type="button"><span>🗂️</span><strong>${bi('Tủ công sở 3s', 'Phrasebook')}</strong></button>
+          <button class="home-tool-tile" id="openPitfallBtn" type="button"><span>🩺</span><strong>${bi('695 lỗi Vietlish', 'Common Traps')}</strong></button>
+          <button class="home-tool-tile" id="openCertBtn" type="button"><span>🏆</span><strong>${bi('Chứng nhận', 'Certificates')}</strong></button>
         </div>
         ${(window.EFA_PRO && !isPro && window.EFA_CONFIG) ? `
-          <div>
-            <div class="cozy-sale-pill">
-              <span>${isEn()
-                ? `🎁 <strong>${(window.EFA_CONFIG.FREE_UNITS || []).length} free units</strong> · Unlock all 140 units + 12 PDFs from <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ/yr</strong> or <strong>${Number(window.EFA_CONFIG.LIFETIME_PRICE_VND || 499000).toLocaleString('vi-VN')}đ lifetime</strong>`
-                : `🎁 <strong>${(window.EFA_CONFIG.FREE_UNITS || []).length} bài học thử miễn phí</strong> · Mở khóa trọn bộ 140 bài + 12 PDF chỉ từ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ/năm</strong> hoặc <strong>${Number(window.EFA_CONFIG.LIFETIME_PRICE_VND || 499000).toLocaleString('vi-VN')}đ trọn đời</strong>`
-              }</span>
-              <button type="button" class="btn btn-sm btn-orange" id="heroUpgradeBtn">👑 ${bi('Mở khóa PRO', 'Unlock PRO')}</button>
-            </div>
+          <div class="cozy-sale-pill">
+            <span>${isEn()
+              ? `🎁 <strong>${(window.EFA_CONFIG.FREE_UNITS || []).length} free units</strong> · Unlock all 140 from <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ/yr</strong>`
+              : `🎁 <strong>${(window.EFA_CONFIG.FREE_UNITS || []).length} bài miễn phí</strong> · Mở 140 bài chỉ từ <strong>${Number(window.EFA_CONFIG.PRICE_VND || 300000).toLocaleString('vi-VN')}đ/năm</strong>`
+            }</span>
+            <button type="button" class="btn btn-sm btn-orange" id="heroUpgradeBtn">👑 ${bi('Mở PRO', 'PRO')}</button>
           </div>
         ` : (window.EFA_CONFIG && window.EFA_CONFIG.PDF_BUNDLE_URL ? `
-          <div>
-            <div class="cozy-sale-pill">
-              <span>${tr('👑 <strong>Tài khoản PRO đang hoạt động!</strong> Trọn bộ 140 bài &amp; 12 cuốn PDF đã mở sẵn.', '👑 <strong>PRO Active!</strong> All 140 units &amp; 12 PDFs are unlocked.')}</span>
-              <a href="${esc(window.EFA_CONFIG.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-sm btn-green">📥 ${bi('Tải 12 PDF', '12 PDFs')}</a>
-            </div>
+          <div class="cozy-sale-pill">
+            <span>${tr('👑 <strong>PRO đang bật!</strong> Đã mở trọn bộ 140 bài &amp; 12 PDF.', '👑 <strong>PRO Active!</strong> All 140 units &amp; 12 PDFs unlocked.')}</span>
+            <a href="${esc(window.EFA_CONFIG.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-sm btn-green">📥 ${bi('12 PDF', 'PDFs')}</a>
           </div>
         ` : '')}
       </section>
@@ -1496,6 +1437,21 @@
     }
 
     document.getElementById('resumeBtn').addEventListener('click', () => openUnit(lastU.id));
+    const toolsToggle = document.getElementById('toggleToolsDrawerBtn');
+    const toolsDrawer = document.getElementById('homeToolsDrawer');
+    if (toolsToggle && toolsDrawer) toolsToggle.addEventListener('click', () => {
+      homeToolsOpen = !homeToolsOpen;
+      toolsDrawer.classList.toggle('hidden', !homeToolsOpen);
+      toolsToggle.classList.toggle('btn-orange', homeToolsOpen);
+      toolsToggle.setAttribute('aria-expanded', homeToolsOpen ? 'true' : 'false');
+      const caret = toolsToggle.querySelector('.drawer-caret');
+      if (caret) caret.textContent = homeToolsOpen ? '▴' : '▾';
+    });
+    const fnBtn = document.getElementById('openFundamentalsBtn');
+    if (fnBtn && window.EFA_STUDIO && window.EFA_STUDIO.renderFundamentalsRefView) fnBtn.addEventListener('click', () => {
+      activeViewFn = () => window.EFA_STUDIO.renderFundamentalsRefView(document.getElementById('mainContent'), makeStudioHooks());
+      activeViewFn();
+    });
     document.getElementById('openPlacementBtn').addEventListener('click', () => {
       activeViewFn = () => renderPlacementTestView();
       activeViewFn();
@@ -2126,11 +2082,11 @@
           <thead><tr><th>#</th><th>Lỗi hay mắc</th><th>Câu sai</th><th>Câu đúng</th><th>Lý do ngắn gọn</th></tr></thead>
           <tbody>${u.grammarPitfalls.map(p => `
             <tr>
-              <td><strong>${esc(p.num)}</strong></td>
-              <td><strong>${inlineMd(p.trap)}</strong></td>
-              <td class="pitfall-wrong">${inlineMd(p.wrong)}</td>
-              <td class="pitfall-right">${inlineMd(p.right)}</td>
-              <td>${inlineMd(p.reason)}</td>
+              <td data-label="#"><strong>${esc(p.num)}</strong></td>
+              <td data-label="${tr('Lỗi hay mắc', 'Trap')}"><strong>${inlineMd(p.trap)}</strong></td>
+              <td data-label="${tr('Câu sai', 'Wrong')}" class="pitfall-wrong">${inlineMd(p.wrong)}</td>
+              <td data-label="${tr('Câu đúng', 'Right')}" class="pitfall-right">${inlineMd(p.right)}</td>
+              <td data-label="${tr('Lý do', 'Why')}">${inlineMd(p.reason)}</td>
             </tr>
           `).join('')}</tbody>
         </table></div>`
@@ -2211,8 +2167,45 @@
       });
     }
 
+    if (u.id === 99) {
+      const signWords = (u.coreVocab || []).filter(v => !!renderPublicSignSvg(v.word));
+      if (signWords.length) {
+        slides.push({
+          shortTitle: '15 Biển báo Công cộng',
+          tone: 'tone-green',
+          rawText: signWords.map(s => `${s.word}: ${s.meaning}`).join('\n'),
+          html: `
+            <h2>🚧 Bộ 15 Biển báo Nơi Công cộng (Public Signs)</h2>
+            <p style="font-size:13.5px;color:var(--muted);margin:0 0 12px;">${tr('Bấm vào từng biển báo để nghe phát âm tiếng Anh chuẩn!', 'Tap any sign to hear its English pronunciation!')}</p>
+            <div class="sign-gallery">
+              ${signWords.map(sw => `
+                <button type="button" class="sign-card" data-speak="${esc(sw.word)}">
+                  <div class="sign-card-svg">${renderPublicSignSvg(sw.word)}</div>
+                  <strong>${esc(sw.word)}</strong>
+                  <span class="vi-only">${inlineMd(sw.meaning)}</span>
+                </button>
+              `).join('')}
+            </div>
+          `
+        });
+      }
+    }
+
     if (learnCardIdx >= slides.length) learnCardIdx = 0;
     if (learnCardIdx < 0) learnCardIdx = 0;
+
+    const totalUnitWords = (u.coreVocab ? u.coreVocab.length : 0) + (u.glossary ? u.glossary.length : 0);
+    const lessonMapHtml = `
+      <div class="lesson-map-card">
+        <div class="lesson-map-head">
+          <strong>🗺️ ${tr('Tổng quan bài học hôm nay:', "Today's Lesson Map:")}</strong>
+          <button type="button" class="btn btn-sm btn-green" id="jumpVocabMapBtn">🗂️ ${tr(`${totalUnitWords} từ vựng →`, `${totalUnitWords} words →`)}</button>
+        </div>
+        <div class="lesson-map-pills">
+          ${slides.map((sl, si) => `<button type="button" class="lesson-pill-btn ${learnDeckMode && si === learnCardIdx ? 'active' : ''}" data-jump-slide="${si}">${si + 1}. ${esc(sl.shortTitle)}</button>`).join('')}
+        </div>
+      </div>
+    `;
 
     const noteRaw = learnDeckMode
       ? (slides[learnCardIdx].rawText || '')
@@ -2234,6 +2227,7 @@
       const isLast = learnCardIdx === slides.length - 1;
       panel.innerHTML = `
         ${enNoteHtml}
+        ${lessonMapHtml}
         <div class="step-deck-wrap">
           <div class="step-deck-head">
             <div class="step-deck-label">
@@ -2261,12 +2255,39 @@
         </div>
       `;
     } else {
+      const accGroupsHtml = grammarChunks.map((ch, ci) => {
+        const hTitle = ch.title || formatGrammarTitle(u.grammarHeading || 'Ngữ pháp trọng tâm');
+        return `
+          <details class="grammar-acc" id="gacc_${ci}" ${ci === 0 ? 'open' : ''}>
+            <summary><span>💡 ${inlineMd(hTitle)}</span><span class="acc-caret">▾</span></summary>
+            <div class="grammar-acc-body md-body">${mdToHtml(ch.md)}</div>
+          </details>
+        `;
+      }).join('');
+      const signGalleryFull = u.id === 99 ? (() => {
+        const signWords = (u.coreVocab || []).filter(v => !!renderPublicSignSvg(v.word));
+        if (!signWords.length) return '';
+        return `
+          <section class="card card-green" id="signGalleryCard">
+            <h2 style="margin:0 0 8px;">🚧 Bộ 15 Biển báo Nơi Công cộng (Public Signs)</h2>
+            <div class="sign-gallery">
+              ${signWords.map(sw => `
+                <button type="button" class="sign-card" data-speak="${esc(sw.word)}">
+                  <div class="sign-card-svg">${renderPublicSignSvg(sw.word)}</div>
+                  <strong>${esc(sw.word)}</strong>
+                  <span class="vi-only">${inlineMd(sw.meaning)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </section>`;
+      })() : '';
       panel.innerHTML = `
         ${enNoteHtml}
+        ${lessonMapHtml}
         <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
           <button type="button" class="btn btn-sm btn-primary" id="toggleLearnModeBtn">${bi('🃏 Học từng thẻ', 'Step Cards')}</button>
         </div>
-        <section class="card card-blue">
+        <section class="card card-blue" id="learnSecObj">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
             <h2 style="margin:0;">1. Mục tiêu &amp; Khởi động ôn bài</h2>
             ${objRawText ? `<a class="en-tool-btn en-only-el" href="${esc(translateViToEnUrl(objRawText))}" target="_blank" rel="noopener">🌐 Translate</a>` : ''}
@@ -2282,16 +2303,18 @@
           ` : ''}
         </section>
 
-        <section class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <section class="card" id="learnSecGram">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
             <h2 style="margin:0;">2. ${inlineMd(formatGrammarTitle(u.grammarHeading || 'Ngữ pháp trọng tâm'))}</h2>
             ${u.grammarMd ? `<a class="en-tool-btn en-only-el" href="${esc(translateViToEnUrl(u.grammarMd))}" target="_blank" rel="noopener">🌐 Translate</a>` : ''}
           </div>
-          <div class="md-body">${mdToHtml(u.grammarMd)}</div>
+          <div class="grammar-acc-list">${accGroupsHtml}</div>
         </section>
 
+        ${signGalleryFull}
+
         ${pitfallsHtml ? `
-        <section class="card card-orange">
+        <section class="card card-orange" id="learnSecPitfalls">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
             <h2 style="margin:0;">⚠️ Lỗi ngữ pháp thường gặp</h2>
             ${pitfallsRawText ? `<a class="en-tool-btn en-only-el" href="${esc(translateViToEnUrl(pitfallsRawText))}" target="_blank" rel="noopener">🌐 Translate</a>` : ''}
@@ -2299,12 +2322,39 @@
           <div class="md-body">${pitfallsHtml}</div>
         </section>` : ''}
 
-        <section class="card card-green">
+        <section class="card card-green" id="learnSecPatterns">
           <h2>3. Mẫu câu giao tiếp cốt lõi (Chuẩn ↔ Tự nhiên)</h2>
           <div class="pattern-grid">${patternsHtml}</div>
         </section>
       `;
     }
+
+    const jvBtn = document.getElementById('jumpVocabMapBtn');
+    if (jvBtn) jvBtn.addEventListener('click', () => {
+      currentTab = 'vocab';
+      document.querySelectorAll('.unit-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'vocab'));
+      renderActiveTab();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    panel.querySelectorAll('[data-jump-slide]').forEach(btn => btn.addEventListener('click', () => {
+      const si = parseInt(btn.dataset.jumpSlide, 10);
+      if (learnDeckMode) {
+        learnCardIdx = si;
+        renderLearnTab(panel, u);
+      } else {
+        const gStart = 1;
+        const gEnd = grammarChunks.length;
+        let targetEl = null;
+        if (si === 0) targetEl = document.getElementById('learnSecObj');
+        else if (si >= gStart && si <= gEnd) {
+          targetEl = document.getElementById(`gacc_${si - gStart}`);
+          if (targetEl) targetEl.open = true;
+        } else if (si === gEnd + 1) targetEl = document.getElementById('learnSecPatterns');
+        else if (u.id === 99 && slides[si] && slides[si].shortTitle.includes('Biển báo')) targetEl = document.getElementById('signGalleryCard');
+        else targetEl = document.getElementById('learnSecPitfalls');
+        if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }));
 
     const modeBtn = document.getElementById('toggleLearnModeBtn');
     if (modeBtn) modeBtn.addEventListener('click', () => { learnDeckMode = !learnDeckMode; renderLearnTab(panel, u); });
@@ -2368,14 +2418,29 @@
           <thead><tr><th>#</th><th>Cặp từ dễ nhầm</th><th>Điểm khác biệt</th><th>Ví dụ phân biệt</th></tr></thead>
           <tbody>${u.vocabPitfalls.map(p => `
             <tr>
-              <td><strong>${esc(p.num)}</strong></td>
-              <td><strong>${inlineMd(p.words)}</strong></td>
-              <td>${inlineMd(p.distinction)}</td>
-              <td>${inlineMd(p.example)}</td>
+              <td data-label="#"><strong>${esc(p.num)}</strong></td>
+              <td data-label="${tr('Cặp từ dễ nhầm', 'Pair')}"><strong>${inlineMd(p.words)}</strong></td>
+              <td data-label="${tr('Khác biệt', 'Difference')}">${inlineMd(p.distinction)}</td>
+              <td data-label="${tr('Ví dụ', 'Example')}">${inlineMd(p.example)}</td>
             </tr>
           `).join('')}</tbody>
         </table></div>`
       : mdToHtml(u.vocabPitfallsMd);
+
+    const vocabMapHtml = filtered.length ? `
+      <div class="vocab-map-card">
+        <div class="lesson-map-head">
+          <strong>🗺️ ${tr(`Tổng quan ${filtered.length} từ vựng (bấm để nghe &amp; nhảy tới thẻ):`, `Quick Word Map (${filtered.length} words — tap to jump):`)}</strong>
+          <button type="button" class="btn btn-sm" id="toggleVocabMapBtn">${vocabMapOpen ? bi('Thu gọn', 'Hide') : bi('Mở bảng từ', 'Show')}</button>
+        </div>
+        <div class="vocab-map-chips ${vocabMapOpen ? '' : 'hidden'}" id="vocabMapChips">
+          ${filtered.map(it => {
+            const done = !!state.masteredWords[`${u.id}:${it.n}`];
+            return `<button type="button" class="vocab-chip ${done ? 'done' : ''}" data-jump-vn="${it.n}" data-chip-word="${esc(it.word)}">${done ? '✓ ' : ''}<span>#${it.n}</span> ${esc(it.word)}</button>`;
+          }).join('')}
+        </div>
+      </div>
+    ` : '';
 
     panel.innerHTML = `
       <div class="vocab-toolbar">
@@ -2392,6 +2457,8 @@
         <input type="search" class="vocab-search" id="vocabSearchInput" placeholder="${tr('Lọc từ trong bài này...', 'Filter words in this unit...')}" value="${esc(vocabQuery)}">
         <button type="button" class="btn btn-sm" id="toggleVocabCompactBtn">${vocabCompactMode ? bi('💬 Hiện ví dụ', 'Show Examples') : bi('✨ Thu gọn', 'Compact')}</button>
       </div>
+
+      ${vocabMapHtml}
 
       ${filtered.length === 0
         ? `<div class="card"><p style="margin:0;color:var(--muted);">${tr('Không có từ nào khớp bộ lọc. Hãy chọn <strong>Tất cả</strong> hoặc xóa từ khóa tìm kiếm.', 'No words match your filter. Select <strong>All</strong> or clear the search.')}</p></div>`
@@ -2410,8 +2477,8 @@
                         <span class="badge ${item.cat === 'puhekieli' ? 'badge-orange' : item.cat === 'glossary' ? 'badge-green' : ''}">${catBadge}</span>
                       </div>
                       <div class="vocab-word">${esc(item.word)}</div>
-                      ${item.stems ? `<div class="vocab-stems">${esc(item.stems)}</div>` : ''}
-                      <div class="vocab-meaning">${esc(item.meaning)}</div>
+                      ${item.stems ? `<div class="vocab-stems">${inlineMd(item.stems)}</div>` : ''}
+                      <div class="vocab-meaning">${inlineMd(item.meaning)}</div>
                     </div>
                   </div>
                   <div class="en-tools-row">
@@ -2468,6 +2535,26 @@
 
     const vcBtn = document.getElementById('toggleVocabCompactBtn');
     if (vcBtn) vcBtn.addEventListener('click', () => { vocabCompactMode = !vocabCompactMode; renderVocabTab(panel, u); });
+    const vmBtn = document.getElementById('toggleVocabMapBtn');
+    const vmBox = document.getElementById('vocabMapChips');
+    if (vmBtn && vmBox) vmBtn.addEventListener('click', () => {
+      vocabMapOpen = !vocabMapOpen;
+      vmBox.classList.toggle('hidden', !vocabMapOpen);
+      vmBtn.innerHTML = vocabMapOpen ? bi('Thu gọn', 'Hide') : bi('Mở bảng từ', 'Show');
+    });
+    panel.querySelectorAll('[data-jump-vn]').forEach(ch => ch.addEventListener('click', () => {
+      const vn = ch.dataset.jumpVn;
+      const w = ch.dataset.chipWord;
+      if (w) speakFi(w);
+      const card = panel.querySelector(`.vocab-card[data-vn="${vn}"]`);
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.remove('flash-hi');
+        void card.offsetWidth;
+        card.classList.add('flash-hi');
+        setTimeout(() => card.classList.remove('flash-hi'), 1400);
+      }
+    }));
     panel.querySelectorAll('[data-ex-toggle]').forEach(btn => {
       btn.addEventListener('click', () => {
         const box = document.getElementById(`vex_${btn.dataset.exToggle}`);
@@ -2955,6 +3042,22 @@
     const dEn = (u.answers && u.answers.dialogueEn) || '';
     const rEn = (u.answers && u.answers.readingEn) || '';
 
+    function parseDialogueViTurns(rawVi, expectedCount) {
+      if (!rawVi) return [];
+      const cleaned = String(rawVi).replace(/^[^*]*\*\*[^*]+\*\*\s*(?=\*\*)/, '').trim();
+      const parts = cleaned.split(/(?=\*\*[^*\n]{1,42}:\*\*)/).map(x => x.trim()).filter(Boolean);
+      const turns = parts.map(p => p.replace(/^\*\*[^*\n]{1,42}:\*\*\s*/, '').trim()).filter(Boolean);
+      if (turns.length === expectedCount) return turns;
+      // Fallback: sometimes a brief title precedes the first turn inside the same bold marker
+      if (turns.length > expectedCount) return turns.slice(turns.length - expectedCount);
+      return [];
+    }
+    const diagViTurns = parseDialogueViTurns(dEn, (u.dialogue || []).length);
+    const hasLineByLineDiag = diagViTurns.length === (u.dialogue || []).length && diagViTurns.length > 0;
+    const allReadEn = (u.readingParagraphs || []).flatMap(p => splitSentencesForReading(p));
+    const allReadVi = rEn ? splitSentencesForReading(String(rEn).replace(/\r?\n+/g, ' ')) : [];
+    const hasLineByLineRead = allReadEn.length > 0 && allReadVi.length === allReadEn.length;
+
     panel.innerHTML = `
       <section class="card card-blue">
         <div class="dialogue-toolbar">
@@ -2985,6 +3088,7 @@
           ${(u.dialogue || []).map((t, i) => {
             const spIdx = speakers.indexOf(t.speaker);
             const cls = spIdx === 1 ? 'alt' : spIdx >= 2 ? 'third' : '';
+            const viLine = hasLineByLineDiag ? diagViTurns[i] : '';
             return `
               <div class="bubble ${cls}" data-turn="${i}" data-speaker="${esc(t.speaker)}">
                 <div class="bubble-head">
@@ -2992,16 +3096,17 @@
                   <button type="button" class="tts-btn" data-speak="${esc(t.text)}" data-speaker="${esc(t.speaker)}">🔊</button>
                 </div>
                 <div class="bubble-text">${inlineMd(t.text)}</div>
+                ${viLine ? `<div class="bubble-vi vi-only ${showDiagVi ? '' : 'hidden'}">🇻🇳 ${inlineMd(viLine)}</div>` : ''}
               </div>
             `;
           }).join('')}
         </div>
 
         <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          ${dEn ? `<button type="button" class="btn btn-sm btn-green" id="toggleDiagTransBtn">${bi('Xem bản dịch', 'VI Trans')}</button>` : ''}
+          ${dEn ? `<button type="button" class="btn btn-sm btn-green" id="toggleDiagTransBtn">${showDiagVi ? bi('Ẩn bản dịch', 'Hide') : bi(hasLineByLineDiag ? '🇻🇳 Dịch từng câu' : 'Xem bản dịch', 'VI Trans')}</button>` : ''}
           <a class="en-tool-btn en-only-el" href="${esc(translateUrl((u.dialogue || []).map(t => t.speaker + ': ' + t.text).join(' ')))}" target="_blank" rel="noopener">🌐 Translate Dialogue</a>
         </div>
-        ${dEn ? `<div id="diagTransBox" class="translation-drawer hidden">${inlineMd(dEn)}</div>` : ''}
+        ${(dEn && !hasLineByLineDiag) ? `<div id="diagTransBox" class="translation-drawer ${showDiagVi ? '' : 'hidden'}">${inlineMd(dEn)}</div>` : ''}
       </section>
 
       <section class="card card-green">
@@ -3017,12 +3122,13 @@
         </div>
         ${u.readingNote ? `<blockquote class="vi-only" style="margin:0 0 12px;padding:10px 14px;background:var(--blue-soft);border-left:3px solid var(--blue);border-radius:10px;font-size:13.5px;">${inlineMd(u.readingNote)}</blockquote>` : ''}
         ${(() => {
-          const allSents = (u.readingParagraphs || []).flatMap(p => splitSentencesForReading(p));
+          const allSents = allReadEn;
           if (!allSents.length) return '';
           if (readingSentIdx >= allSents.length) readingSentIdx = 0;
           if (readingSentIdx < 0) readingSentIdx = 0;
           if (readingFocusMode) {
             const curS = allSents[readingSentIdx];
+            const curVi = hasLineByLineRead ? allReadVi[readingSentIdx] : '';
             return `
               <div class="reading-focus-card">
                 <div class="reading-focus-head">
@@ -3030,6 +3136,7 @@
                   <button type="button" class="sky-play-btn" id="playFocusSentBtn" data-sent="${esc(curS)}">${bi('🔊 Nghe câu này', 'Listen')}</button>
                 </div>
                 <div class="reading-focus-sent">${inlineMd(curS)}</div>
+                ${curVi ? `<div class="reading-focus-vi vi-only ${showReadVi ? '' : 'hidden'}">🇻🇳 ${inlineMd(curVi)}</div>` : ''}
                 <div class="reading-focus-nav">
                   <button type="button" class="step-nav-circle" id="rfPrevBtn" ${readingSentIdx === 0 ? 'disabled' : ''} aria-label="${tr('Câu trước', 'Previous sentence')}">‹</button>
                   <div class="step-dots">
@@ -3037,6 +3144,19 @@
                   </div>
                   <button type="button" class="step-nav-circle" id="rfNextBtn" ${readingSentIdx >= allSents.length - 1 ? 'disabled' : ''} aria-label="${tr('Câu tiếp', 'Next sentence')}">›</button>
                 </div>
+              </div>
+            `;
+          }
+          if (hasLineByLineRead && showReadVi) {
+            return `
+              <p style="font-size:12.5px;color:var(--muted);margin:0 0 8px;">${tr('Mẹo: Bấm vào <strong>bất kỳ câu tiếng Anh nào</strong> bên dưới để nghe riêng câu đó!', 'Tip: Tap <strong>any English sentence</strong> below to hear it read aloud!')}</p>
+              <div class="reading-bi-list" id="readingTextBox">
+                ${allSents.map((s, si) => `
+                  <div class="reading-bi-row">
+                    <div class="reading-sent" data-sent="${esc(s)}">${inlineMd(s)}</div>
+                    <div class="reading-bi-vi vi-only">🇻🇳 ${inlineMd(allReadVi[si])}</div>
+                  </div>
+                `).join('')}
               </div>
             `;
           }
@@ -3049,10 +3169,10 @@
         })()}
 
         <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          ${rEn ? `<button type="button" class="btn btn-sm btn-green" id="toggleReadTransBtn">${bi('Xem bản dịch', 'VI Trans')}</button>` : ''}
+          ${rEn ? `<button type="button" class="btn btn-sm btn-green" id="toggleReadTransBtn">${showReadVi ? bi('Ẩn bản dịch', 'Hide') : bi(hasLineByLineRead ? '🇻🇳 Dịch từng câu' : 'Xem bản dịch', 'VI Trans')}</button>` : ''}
           <a class="en-tool-btn en-only-el" href="${esc(translateUrl((u.readingParagraphs || []).join(' ')))}" target="_blank" rel="noopener">🌐 Translate Passage</a>
         </div>
-        ${rEn ? `<div id="readTransBox" class="translation-drawer hidden">${inlineMd(rEn)}</div>` : ''}
+        ${(rEn && !(hasLineByLineRead)) ? `<div id="readTransBox" class="translation-drawer ${showReadVi ? '' : 'hidden'}">${inlineMd(rEn)}</div>` : ''}
       </section>
     `;
 
@@ -3146,19 +3266,17 @@
     });
 
     const dtb = document.getElementById('toggleDiagTransBtn');
-    const dtBox = document.getElementById('diagTransBox');
-    if (dtb && dtBox) {
+    if (dtb) {
       dtb.addEventListener('click', () => {
-        const h = dtBox.classList.toggle('hidden');
-        dtb.innerHTML = h ? bi('Xem bản dịch', 'VI Trans') : bi('Ẩn bản dịch', 'Hide');
+        showDiagVi = !showDiagVi;
+        renderDialogueTab(panel, u);
       });
     }
     const rtb = document.getElementById('toggleReadTransBtn');
-    const rtBox = document.getElementById('readTransBox');
-    if (rtb && rtBox) {
+    if (rtb) {
       rtb.addEventListener('click', () => {
-        const h = rtBox.classList.toggle('hidden');
-        rtb.innerHTML = h ? bi('Xem bản dịch', 'VI Trans') : bi('Ẩn bản dịch', 'Hide');
+        showReadVi = !showReadVi;
+        renderDialogueTab(panel, u);
       });
     }
   }
