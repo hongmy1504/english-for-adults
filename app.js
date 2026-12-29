@@ -121,6 +121,16 @@
     return 'https://translate.google.com/?sl=en&tl=auto&text=' + encodeURIComponent(clean) + '&op=translate';
   }
 
+  function translateViToEnUrl(mdText) {
+    const clean = String(mdText || '')
+      .replace(/\|[-:\s|]+\|/g, ' ')
+      .replace(/[|`#*>_]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 1400);
+    return 'https://translate.google.com/?sl=vi&tl=en&text=' + encodeURIComponent(clean) + '&op=translate';
+  }
+
   async function lookupEnglishDef(rawWord) {
     const key = cleanDictWord(rawWord);
     if (!key) return null;
@@ -168,7 +178,7 @@
     }
   }
 
-  window.EFA_LANG = { isEn, tr, lookupEnglishDef, loadDefIntoBox, translateUrl };
+  window.EFA_LANG = { isEn, tr, lookupEnglishDef, loadDefIntoBox, translateUrl, translateViToEnUrl };
 
   function stripMd(str) {
     return String(str || '').replace(/\*\*/g, '').replace(/\*/g, '').trim();
@@ -2158,20 +2168,20 @@
       </div>
     `).join('');
 
-    const enNoteHtml = `
-      <div class="en-only-block en-grammar-note">
-        <div class="en-grammar-note-inner">
-          <span>🌍 <strong>English-Only Mode:</strong> Vietnamese translations are hidden across Vocab, Practice, Audio, IPA &amp; Stories. Detailed grammar notes below are written in Vietnamese — use 🌐 Translate if needed.</span>
-          <button type="button" class="en-tool-btn" id="enSwitchBackViBtn">🇻🇳 Show VI</button>
-        </div>
-      </div>
-    `;
-
     const grammarChunks = splitGrammarSections(u.grammarMd);
+    const objRawText = [
+      (u.objectives || []).join('\n'),
+      (u.warmup || []).join('\n')
+    ].filter(Boolean).join('\n');
+    const pitfallsRawText = (u.grammarPitfalls && u.grammarPitfalls.length)
+      ? u.grammarPitfalls.map(p => `${p.num}. ${p.trap} | Wrong: ${p.wrong} | Right: ${p.right} | ${p.reason}`).join('\n')
+      : (u.grammarPitfallsMd || '');
+
     const slides = [];
     slides.push({
       shortTitle: 'Mục tiêu & Khởi động',
       tone: 'tone-blue',
+      rawText: objRawText,
       html: `
         <h2>🎯 Mục tiêu bài học</h2>
         <ul class="checklist" style="margin-bottom:16px;">${objHtml}</ul>
@@ -2190,6 +2200,7 @@
       slides.push({
         shortTitle: ch.title ? ch.title.replace(/^\d+\.\d*\s*/, '').slice(0, 32) : `Ngữ pháp ${ci + 1}`,
         tone: ci % 2 === 0 ? 'tone-purple' : 'tone-blue',
+        rawText: (ch.title ? ch.title + '\n' : '') + (ch.md || ''),
         html: `
           <h2>💡 ${inlineMd(hTitle)}</h2>
           <div class="md-body">${mdToHtml(ch.md)}</div>
@@ -2199,6 +2210,7 @@
     slides.push({
       shortTitle: 'Mẫu câu Chuẩn ↔ Tự nhiên',
       tone: 'tone-green',
+      rawText: '',
       html: `
         <h2>💬 Mẫu câu giao tiếp cốt lõi (Chuẩn ↔ Tự nhiên)</h2>
         <div class="pattern-grid">${patternsHtml}</div>
@@ -2208,6 +2220,7 @@
       slides.push({
         shortTitle: 'Lỗi người Việt hay mắc',
         tone: 'tone-orange',
+        rawText: pitfallsRawText,
         html: `
           <h2>⚠️ Lỗi ngữ pháp thường gặp</h2>
           <div class="md-body">${pitfallsHtml}</div>
@@ -2217,6 +2230,21 @@
 
     if (learnCardIdx >= slides.length) learnCardIdx = 0;
     if (learnCardIdx < 0) learnCardIdx = 0;
+
+    const noteRaw = learnDeckMode
+      ? (slides[learnCardIdx].rawText || '')
+      : (u.grammarMd || '');
+    const enNoteHtml = `
+      <div class="en-only-block en-grammar-note">
+        <div class="en-grammar-note-inner">
+          <span>🌍 <strong>English-Only Mode:</strong> Vietnamese translations are hidden across Vocab, Practice, Audio, IPA &amp; Stories. Detailed grammar notes below are written in Vietnamese — tap <strong>🌐 Translate</strong> for instant English!</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            ${noteRaw ? `<a class="en-tool-btn" href="${esc(translateViToEnUrl(noteRaw))}" target="_blank" rel="noopener">🌐 Translate This Slide</a>` : ''}
+            <button type="button" class="en-tool-btn" id="enSwitchBackViBtn">🇻🇳 Show VI</button>
+          </div>
+        </div>
+      </div>
+    `;
 
     if (learnDeckMode) {
       const s = slides[learnCardIdx];
@@ -2229,7 +2257,10 @@
               <span class="step-deck-badge">${tr('Bước', 'Step')} ${learnCardIdx + 1} / ${slides.length}</span>
               <span>${esc(s.shortTitle)}</span>
             </div>
-            <button type="button" class="btn btn-sm" id="toggleLearnModeBtn">${tr('📄 Xem cả trang', '📄 Full Page')}</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              ${s.rawText ? `<a class="en-tool-btn en-only-el" href="${esc(translateViToEnUrl(s.rawText))}" target="_blank" rel="noopener">🌐 Translate Slide</a>` : ''}
+              <button type="button" class="btn btn-sm" id="toggleLearnModeBtn">${tr('📄 Xem cả trang', '📄 Full Page')}</button>
+            </div>
           </div>
           <section class="step-deck-card ${s.tone}">
             ${s.html}
@@ -2253,7 +2284,10 @@
           <button type="button" class="btn btn-sm btn-primary" id="toggleLearnModeBtn">${tr('🃏 Học từng thẻ (nhẹ mắt)', '🃏 Step Cards')}</button>
         </div>
         <section class="card card-blue">
-          <h2>1. Mục tiêu &amp; Khởi động ôn bài</h2>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <h2 style="margin:0;">1. Mục tiêu &amp; Khởi động ôn bài</h2>
+            ${objRawText ? `<a class="en-tool-btn en-only-el" href="${esc(translateViToEnUrl(objRawText))}" target="_blank" rel="noopener">🌐 Translate</a>` : ''}
+          </div>
           <ul class="checklist" style="margin-bottom:16px;">${objHtml}</ul>
           ${warmupHtml ? `
             <h3>Ôn nhanh 5 phút</h3>
@@ -2266,13 +2300,19 @@
         </section>
 
         <section class="card">
-          <h2>2. ${inlineMd(formatGrammarTitle(u.grammarHeading || 'Ngữ pháp trọng tâm'))}</h2>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <h2 style="margin:0;">2. ${inlineMd(formatGrammarTitle(u.grammarHeading || 'Ngữ pháp trọng tâm'))}</h2>
+            ${u.grammarMd ? `<a class="en-tool-btn en-only-el" href="${esc(translateViToEnUrl(u.grammarMd))}" target="_blank" rel="noopener">🌐 Translate</a>` : ''}
+          </div>
           <div class="md-body">${mdToHtml(u.grammarMd)}</div>
         </section>
 
         ${pitfallsHtml ? `
         <section class="card card-orange">
-          <h2>⚠️ Lỗi ngữ pháp thường gặp</h2>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+            <h2 style="margin:0;">⚠️ Lỗi ngữ pháp thường gặp</h2>
+            ${pitfallsRawText ? `<a class="en-tool-btn en-only-el" href="${esc(translateViToEnUrl(pitfallsRawText))}" target="_blank" rel="noopener">🌐 Translate</a>` : ''}
+          </div>
           <div class="md-body">${pitfallsHtml}</div>
         </section>` : ''}
 
@@ -3164,7 +3204,8 @@
         <section class="card ${hideCard ? 'hidden' : ''}" data-ex-idx="${idx}">
           <div class="exercise-card-head">
             <h3>${inlineMd(ex.title)} <span class="grade-sec-pill"></span></h3>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <a class="en-tool-btn en-only-el" href="${esc(translateViToEnUrl(ex.title + ' ' + (ex.bodyMd || '').slice(0, 500)))}" target="_blank" rel="noopener">🌐 Translate</a>
               ${(matchedAns && matchedAns.itemKeys && matchedAns.itemKeys.length) ? `<button type="button" class="btn btn-sm btn-primary" data-grade-sec="${idx}">${tr('✅ Chấm phần này', '✅ Grade Part')}</button>` : ''}
               ${ansMd ? `<button type="button" class="btn btn-sm btn-green" data-toggle-ans="${idx}">${tr('Xem đáp án', 'Show Key')}</button>` : ''}
             </div>
