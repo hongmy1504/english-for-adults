@@ -715,32 +715,50 @@
     const bgs = ['#FFF1E6', '#FEF9C3', '#E0F2FE', '#DCFCE7', '#F3E8FF', '#FFE4E6'];
     const txt = ((u.fiTitle || '') + ' ' + (u.enTitle || '')).toLowerCase();
     const rules = [
+      // Real-world concrete topics FIRST so they beat generic grammar keywords
       [/greet|hello|chào|giới thiệu|intro|alphabet|phát âm|pronunci/, '👋'],
+      [/countries|quốc gia|nationalit|quốc tịch|culture|văn hóa|global|quốc tế|society|xã hội/, '🌍'],
+      [/clothes|trang phục|quần áo|fashion|wear|mặc/, '👕'],
+      [/personality|tính cách|feeling|emotion|cảm xúc/, '😊'],
       [/family|gia đình|home|house|nhà|room|nhà cửa|living/, '🏡'],
       [/food|eat|drink|coffee|ăn|uống|nhà hàng|restaurant|order|gọi món|ẩm thực/, '☕'],
       [/travel|hotel|airport|du lịch|khách sạn|sân bay|trip|flight|transport|giao thông|hỏi đường|direction/, '🧳'],
-      [/shop|money|buy|price|mua|tiền|bank|ngân hàng|budget|tài chính|ngân sách|invoice|payment/, '💳'],
+      [/shop|money|buy|price|mua|tiền|bank|ngân hàng|budget|tài chính|ngân sách|invoice|payment|số đếm|number/, '💳'],
       [/time|clock|daily|routine|thời gian|thói quen|sinh hoạt|schedule|lịch|date|giờ/, '⏰'],
-      [/weather|thời tiết|nature|season|climate|môi trường|environment|green/, '🌤️'],
-      [/email|mail|writing|write|viết|report|báo cáo|memo|thư/, '✉️'],
+      [/weather|thời tiết|nature|season|thiên nhiên|mùa/, '🌤️'],
+      [/climate|esg|môi trường|environment|green|sustainab/, '🌱'],
+      [/health|doctor|body|bệnh|sức khỏe|cơ thể|khám|medical|hospital|longevity|y tế/, '🩺'],
+      [/objects|đồ vật|everyday|vật dụng/, '🎒'],
+      [/plural|số nhiều|demonstrative|chỉ định/, '🧺'],
+      [/hobby|sở thích|art|music|nghệ thuật|âm nhạc/, '🎨'],
+      [/song|bài hát|rhythm|lyrics/, '🎵'],
+      [/meme|hài hước|humor|wordplay/, '😂'],
+      [/quote|trích dẫn|wisdom/, '💭'],
+      [/degree|mức độ|measurement|đơn vị đo|chart|biểu đồ|compar|so sánh|quantifier|lượng từ/, '📊'],
+      [/request|xin phép|lịch sự|polite|refusal|từ chối/, '🙏'],
+      [/email|mail|writing|write|viết|report|báo cáo|memo|thư|essay|luận|paragraph/, '✉️'],
       [/phone|call|gọi điện|chat|small talk|tin nhắn|zoom|online/, '💬'],
       [/interview|phỏng vấn|cv|resume|career|nghề|job|xin việc|star/, '🎯'],
-      [/health|doctor|body|bệnh|sức khỏe|cơ thể|khám|medical|hospital/, '🩺'],
       [/negotiat|đàm phán|contract|hợp đồng|deal|agree|thỏa thuận|conflict|xung đột/, '🤝'],
-      [/present|thuyết trình|pitch|speak|phát biểu|debate|tranh luận|rhetoric|persuad/, '🎤'],
+      [/present|thuyết trình|pitch|speak|phát biểu|debate|tranh luận|rhetoric|persuad|keynote/, '🎤'],
       [/meeting|họp|office|work|công sở|công việc|team|project|dự án|agile|remote|stakeholder/, '💻'],
-      [/phrasal|idiom|slang|filler|expression|thành ngữ|cụm từ|vietlish|tự nhiên|discourse|nuance/, '✨'],
-      [/news|media|tin tức|báo chí|social|data|chart|biểu đồ|survey|tech|ai |công nghệ/, '📰'],
-      [/law|legal|pháp lý|luật|policy|chính sách|ethic|đạo đức|complian/, '⚖️'],
-      [/leader|lãnh đạo|strategy|chiến lược|exec|board|decision|quyết định|manage|quản lý/, '🚀'],
-      [/culture|văn hóa|global|quốc tế|society|xã hội|education|giáo dục|art|music|hobby|sở thích/, '🌍'],
-      [/review|test|tổng ôn|kiểm tra|checkpoint|capstone|progress/, '📝'],
-      [/tense|thì|verb|động từ|passive|bị động|modal|conditional|điều kiện|clause|mệnh đề|article|mạo từ|preposition|giới từ|adj|adv|noun|pronoun|tính từ|trạng từ|câu hỏi|question|gerund|inversion|đảo ngữ|subjunctive/, '🧩']
+      [/ai |trí tuệ|tech|công nghệ|digital|ethic/, '🤖'],
+      [/psycholog|tâm lý|emotional intelligence|eq/, '🧠'],
+      [/crisis|khủng hoảng|difficult talk|risk|rủi ro/, '🛡️'],
+      [/econom|kinh tế|market|thị trường|sales|marketing|bán hàng|tiếp thị/, '📈'],
+      [/translation|chuyển ngữ|vietlish|register|ngữ vực/, '🔄'],
+      [/phrasal|idiom|slang|filler|expression|thành ngữ|cụm từ|tự nhiên|discourse|nuance/, '✨'],
+      [/news|media|tin tức|báo chí|social|survey|bias/, '📰'],
+      [/law|legal|pháp lý|luật|policy|chính sách|complian/, '⚖️'],
+      [/leader|lãnh đạo|strategy|chiến lược|exec|board|decision|quyết định|manage|quản lý|bluf/, '🚀'],
+      [/review|test|tổng ôn|kiểm tra|checkpoint|capstone|progress/, '📝']
     ];
-    let emoji = '📘';
+    const fallbacks = ['🧩', '📐', '✏️', '🔖', '💡', '🗣️', '📚', '⭐'];
+    let emoji = '';
     for (let i = 0; i < rules.length; i++) {
       if (rules[i][0].test(txt)) { emoji = rules[i][1]; break; }
     }
+    if (!emoji) emoji = fallbacks[(u.id - 1) % fallbacks.length];
     return { emoji, bg: bgs[(u.id - 1) % bgs.length] };
   }
 
@@ -1213,7 +1231,7 @@
                   ? '<span class="cute-tag pro">🔒 PRO</span>'
                   : `<span class="cute-tag open">#${u.id}</span>`;
             return `
-              <div class="cute-unit-card ${done ? 'done' : ''}" data-open-unit="${u.id}" role="button" tabindex="0">
+              <div class="cute-unit-card ${done ? 'done' : (free && !isPro ? 'is-free' : '')}" data-open-unit="${u.id}" role="button" tabindex="0">
                 <div class="cute-card-top">
                   ${tagHtml}
                   <button type="button" class="cute-heart-btn" data-fav="${u.id}" aria-label="Lưu yêu thích" title="Lưu yêu thích">${fav ? '❤️' : '🤍'}</button>
