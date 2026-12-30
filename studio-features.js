@@ -59,53 +59,45 @@
   function renderVisualPackHtml(catKey, opts) {
     opts = opts || {};
     const pack = visualPackData();
-    const allGroups = pack[catKey] || [];
+    const allItems = pack[catKey] || [];
     const q = String(opts.query || '').trim().toLowerCase();
+    const layout = opts.layout === 'list' ? 'list' : 'grid';
     const filtered = q
-      ? allGroups.filter((g) => (g.notes || []).some((n) => `${n.term} ${n.vi}`.toLowerCase().includes(q)))
-      : allGroups;
-    const limit = opts.limit || 8;
+      ? allItems.filter((it) => `${it.title || ''} ${it.en || ''} ${it.vi || ''} ${it.note || ''}`.toLowerCase().includes(q))
+      : allItems;
+    const limit = opts.limit || (layout === 'list' ? 15 : 18);
     const shown = opts.showAll ? filtered : filtered.slice(0, limit);
     const remaining = Math.max(0, filtered.length - shown.length);
 
     if (!filtered.length) {
-      return `<div class="card" style="text-align:center;padding:24px;color:var(--muted);">${tr('Không tìm thấy cụm hình nào khớp từ khóa.', 'No matching image groups found.')}</div>`;
+      return `<div class="card" style="text-align:center;padding:24px;color:var(--muted);">${tr('Không tìm thấy hình nào khớp từ khóa.', 'No matching cards found.')}</div>`;
     }
 
     return `
-      <div class="vp-groups-list">
-        ${shown.map((g, gi) => {
-          const setNum = (g.g && Number(g.g) > 0) ? Number(g.g) : (gi + 1);
+      <div class="vp-card-grid ${layout === 'list' ? 'list-mode' : ''}">
+        ${shown.map((it) => {
+          const cap = `#${it.num} · ${it.en || it.title || ''} — ${it.vi || ''}`;
           return `
-          <article class="vp-group-card">
-            <div class="vp-group-head">
-              <span class="badge">${tr('Cụm', 'Set')} #${setNum}</span>
-              <span class="vp-img-count">${(g.imgs || []).length} ${tr('hình', 'imgs')} · ${(g.notes || []).length} ${tr('ghi chú từ vựng', 'notes')}</span>
+          <article class="vp-item-card">
+            <div class="vp-card-head">
+              <span class="badge">#${it.num}</span>
+              ${it.en ? `<button type="button" class="vp-note-speak" data-speak="${esc(it.en)}" title="Nghe tiếng Anh">🔊</button>` : ''}
             </div>
-            <div class="vp-img-grid ${catKey === 'signs' ? 'signs' : ''}">
-              ${(g.imgs || []).map((src, ii) => `
-                <button type="button" class="vp-img-btn" data-zoom="${esc(src)}" data-zoom-cap="${esc(`${catKey.toUpperCase()} · Set #${setNum} (#${ii + 1})`)}">
-                  <img src="${esc(src)}" alt="${esc(catKey)} ${setNum}-${ii + 1}" loading="lazy">
-                </button>
-              `).join('')}
+            <button type="button" class="vp-img-btn" data-zoom="${esc(it.img)}" data-zoom-cap="${esc(cap)}">
+              <img src="${esc(it.img)}" alt="${esc(it.title || it.en || `${catKey} ${it.num}`)}" loading="lazy">
+            </button>
+            <div class="vp-card-body">
+              <div class="vp-card-vi">${esc(it.vi || '')}</div>
+              ${it.en ? `<div class="vp-card-en">${esc(it.en)}</div>` : ''}
+              ${it.note ? `<div class="vp-card-note">💡 ${esc(it.note)}</div>` : ''}
             </div>
-            ${(g.notes || []).length ? `
-              <div class="vp-notes-list">
-                ${g.notes.map((n) => n.term
-                  ? `<div class="vp-note-chip">
-                       <button type="button" class="vp-note-speak" data-speak="${esc(n.term)}" title="Listen">🔊</button>
-                       <strong>${esc(n.term)}:</strong> <span class="vi-only">${esc(n.vi)}</span>
-                     </div>`
-                  : `<div class="vp-note-chip plain"><span class="vi-only">💡 ${esc(n.vi)}</span></div>`
-                ).join('')}
-              </div>` : ''}
           </article>`;
         }).join('')}
       </div>
       ${remaining > 0 ? `
         <div class="vp-more-row">
-          <button type="button" class="btn btn-primary" data-vp-more="1">${tr(`Xem thêm (${remaining} cụm nữa)`, `Load more (${remaining} left)`)}</button>
-          <button type="button" class="btn" data-vp-all="1">${tr(`Hiện tất cả (${filtered.length} cụm)`, `Show all (${filtered.length})`)}</button>
+          <button type="button" class="btn btn-primary" data-vp-more="1">${tr(`Xem thêm (${remaining} hình nữa)`, `Load more (${remaining} left)`)}</button>
+          <button type="button" class="btn" data-vp-all="1">${tr(`Hiện tất cả (${filtered.length} hình)`, `Show all (${filtered.length})`)}</button>
         </div>` : ''}
     `;
   }
@@ -115,55 +107,65 @@
     hooks.stopAudio();
     document.body.classList.add('home-mode');
     const pack = visualPackData();
-    const countImgs = (k) => (pack[k] || []).reduce((acc, g) => acc + ((g.imgs || []).length), 0);
-    let activeCat = (initialCat && pack[initialCat]) ? initialCat : 'quotes';
+    const countImgs = (k) => (pack[k] || []).length;
+    let activeCat = (initialCat && pack[initialCat]) ? initialCat : 'signs';
     let query = '';
-    let limit = 8;
+    let layout = 'grid';
+    let limit = 18;
     let showAll = false;
 
     const meta = {
-      quotes: { ico: '💬', vi: `${countImgs('quotes')} Quotes gốc`, en: `${countImgs('quotes')} Quotes`, descVi: 'Bộ 108 hình trích dẫn truyền cảm hứng gốc từ giáo trình kèm từ vựng giải thích — bấm vào hình để phóng to nét căng!', descEn: 'Original inspiring quote cards from the coursebook with vocabulary notes — tap any image to zoom.' },
-      memes:  { ico: '🎭', vi: `${countImgs('memes')} Memes gốc`,  en: `${countImgs('memes')} Memes`,  descVi: 'Bộ 99 hình Meme hài hước gốc giúp học tiếng Anh đời thường cực dễ nhớ — bấm hình để phóng to!', descEn: 'Original humorous memes from the coursebook to learn real spoken English naturally.' },
-      signs:  { ico: '🚧', vi: `${countImgs('signs')} Biển báo gốc`, en: `${countImgs('signs')} Signs`, descVi: 'Bộ 100 hình biển báo, biển hiệu nơi công cộng thực tế gốc từ giáo trình kèm từ vựng từng cụm!', descEn: 'Original real-world public signs from the coursebook with vocabulary explanations.' }
+      signs:  { ico: '🚧', vi: `${countImgs('signs')} Biển báo`, en: `${countImgs('signs')} Signs`, descVi: '100 biển báo & biển hiệu công cộng nét căng — mỗi hình kèm nghĩa tiếng Việt ngay bên dưới!', descEn: '100 real-world public signs — tap any sign to zoom at full sharpness.' },
+      memes:  { ico: '🎭', vi: `${countImgs('memes')} Memes`,    en: `${countImgs('memes')} Memes`, descVi: '99 meme hài hước — mỗi hình kèm dịch nghĩa tiếng Việt trọn câu bên dưới!', descEn: '99 humorous memes with full translations underneath each card.' },
+      quotes: { ico: '💬', vi: `${countImgs('quotes')} Quotes`,  en: `${countImgs('quotes')} Quotes`, descVi: '108 câu trích dẫn truyền cảm hứng — mỗi hình kèm bản dịch tiếng Việt ngay dưới!', descEn: '108 inspiring quote cards with full translations underneath each card.' }
     };
 
     function draw() {
-      const m = meta[activeCat] || meta.quotes;
+      const m = meta[activeCat] || meta.signs;
       panel.innerHTML = `
         <div class="studio-wrap">
           <div class="card card-blue">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
               <div style="min-width:0;flex:1;">
-                <h2 style="margin:0 0 4px;">${esc(m.ico)} ${tr('Thư viện Hình Gốc Giáo Trình (307 hình)', 'Original Coursebook Visual Library (307)')}</h2>
+                <h2 style="margin:0 0 4px;">${esc(m.ico)} ${tr('Thư viện Quotes · Memes · Biển báo (307 hình)', 'Visual Library: Quotes · Memes · Signs (307)')}</h2>
                 <p style="margin:0;color:var(--muted);font-size:13.5px;">${esc(tr(m.descVi, m.descEn))}</p>
               </div>
               <button type="button" class="btn btn-sm" id="vpBackBtn">${bi('← Trang chủ', 'Home')}</button>
             </div>
             <div class="vp-tabs">
-              ${['quotes', 'memes', 'signs'].map((k) => `
+              ${['signs', 'memes', 'quotes'].map((k) => `
                 <button type="button" class="vp-tab ${k === activeCat ? 'active' : ''}" data-vpcat="${k}">${meta[k].ico} ${esc(tr(meta[k].vi, meta[k].en))}</button>
               `).join('')}
             </div>
-            <input type="search" id="vpSearchInp" class="vocab-search" style="margin-top:10px;width:100%;" placeholder="${tr('Tìm từ vựng trong ghi chú (vd: smile, wallet, pedestrian, leash)...', 'Search notes (e.g. smile, wallet, pedestrian)...')}" value="${esc(query)}">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;">
+              <input type="search" id="vpSearchInp" class="vocab-search" style="flex:1;min-width:200px;" placeholder="${tr('Tìm trong nghĩa hoặc câu gốc (vd: smile, parking, grass, love)...', 'Search meaning or English text...')}" value="${esc(query)}">
+              <div class="vp-view-toggle" style="margin-top:0;">
+                <button type="button" class="btn btn-sm ${layout === 'grid' ? 'active' : ''}" data-vplayout="grid">⊞ ${tr('Ô cờ', 'Grid')}</button>
+                <button type="button" class="btn btn-sm ${layout === 'list' ? 'active' : ''}" data-vplayout="list">☰ ${tr('Danh sách', 'List')}</button>
+              </div>
+            </div>
           </div>
-          <div id="vpGalleryBody">${renderVisualPackHtml(activeCat, { query, limit, showAll })}</div>
+          <div id="vpGalleryBody">${renderVisualPackHtml(activeCat, { query, layout, limit, showAll })}</div>
         </div>
       `;
 
       document.getElementById('vpBackBtn').addEventListener('click', hooks.onBack);
       panel.querySelectorAll('[data-vpcat]').forEach((b) => b.addEventListener('click', () => {
-        activeCat = b.dataset.vpcat; query = ''; limit = 8; showAll = false; draw();
+        activeCat = b.dataset.vpcat; query = ''; limit = layout === 'list' ? 15 : 18; showAll = false; draw();
+      }));
+      panel.querySelectorAll('[data-vplayout]').forEach((b) => b.addEventListener('click', () => {
+        layout = b.dataset.vplayout; draw();
       }));
       const si = document.getElementById('vpSearchInp');
       if (si) si.addEventListener('input', () => {
-        query = si.value; limit = 8; showAll = false; draw();
+        query = si.value; limit = layout === 'list' ? 15 : 18; showAll = false; draw();
         const nf = document.getElementById('vpSearchInp');
         if (nf) { nf.focus(); nf.setSelectionRange(nf.value.length, nf.value.length); }
       });
       panel.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => openImgLightbox(b.dataset.zoom, b.dataset.zoomCap)));
       panel.querySelectorAll('[data-speak]').forEach((b) => b.addEventListener('click', () => hooks.speak(b.dataset.speak, b)));
       const mb = panel.querySelector('[data-vp-more]');
-      if (mb) mb.addEventListener('click', () => { limit += 10; draw(); });
+      if (mb) mb.addEventListener('click', () => { limit += 18; draw(); });
       const ab = panel.querySelector('[data-vp-all]');
       if (ab) ab.addEventListener('click', () => { showAll = true; draw(); });
     }
@@ -676,6 +678,11 @@
           </div>
 
           <div class="card">
+            <h3>${tr('🔤 Bảng Chữ Cái & Ngữ Âm A–Z (Chạm để nghe!)', '🔤 Interactive A–Z Alphabet Phonics')}</h3>
+            ${renderAlphabetPhonicsHtml()}
+          </div>
+
+          <div class="card">
             <h3>${tr('12 Nguyên âm đơn (Monophthongs)', '12 Monophthongs')}</h3>
             <div class="ipa-grid">${mono.map((x) => `<button type="button" class="ipa-tile ${x.sym === activeSym ? 'active' : ''}" data-sym="${esc(x.sym)}"><span>/${esc(x.sym)}/</span><small>${esc(x.words[0].w)}</small></button>`).join('')}</div>
             <h3 style="margin-top:18px;">${tr('8 Nguyên âm đôi (Diphthongs)', '8 Diphthongs')}</h3>
@@ -694,6 +701,7 @@
         if (found && found.words && found.words[0]) hooks.speak(found.words[0].w);
       }));
       panel.querySelectorAll('[data-speak]').forEach((b) => b.addEventListener('click', () => hooks.speak(b.dataset.speak, b)));
+      bindAlphabetPhonics(panel, hooks.speak);
     }
     draw();
   }
@@ -1281,8 +1289,258 @@
         if (nf) { nf.focus(); nf.setSelectionRange(nf.value.length, nf.value.length); }
       });
       panel.querySelectorAll('[data-speak]').forEach((b) => b.addEventListener('click', () => hooks.speak(b.dataset.speak, b)));
+      bindAlphabetPhonics(panel, hooks.speak);
     }
 
+    draw();
+  }
+
+  /* ---- 7. Interactive A–Z Alphabet Phonics Card Grid ---- */
+  const ALPHA_PHONICS = [
+    ['A', '/æ/', '🍎', 'apple', 'quả táo'],
+    ['B', '/b/', '🐻', 'bear', 'con gấu'],
+    ['C', '/k/', '🐱', 'cat', 'con mèo'],
+    ['D', '/d/', '🐶', 'dog', 'con chó'],
+    ['E', '/e/', '🥚', 'egg', 'quả trứng'],
+    ['F', '/f/', '🐟', 'fish', 'con cá'],
+    ['G', '/ɡ/', '🐐', 'goat', 'con dê'],
+    ['H', '/h/', '🎩', 'hat', 'cái mũ'],
+    ['I', '/ɪ/', '🧊', 'igloo', 'lều tuyết'],
+    ['J', '/dʒ/', '🧃', 'juice', 'nước ép'],
+    ['K', '/k/', '🪁', 'kite', 'con diều'],
+    ['L', '/l/', '🦁', 'lion', 'sư tử'],
+    ['M', '/m/', '🌙', 'moon', 'mặt trăng'],
+    ['N', '/n/', '🪺', 'nest', 'tổ chim'],
+    ['O', '/ɑː/', '🐙', 'octopus', 'bạch tuộc'],
+    ['P', '/p/', '🐧', 'penguin', 'chim cánh cụt'],
+    ['Q', '/kw/', '👑', 'queen', 'nữ hoàng'],
+    ['R', '/r/', '🌈', 'rainbow', 'cầu vồng'],
+    ['S', '/s/', '☀️', 'sun', 'mặt trời'],
+    ['T', '/t/', '🐢', 'turtle', 'con rùa'],
+    ['U', '/ʌ/', '☂️', 'umbrella', 'cái ô'],
+    ['V', '/v/', '🎻', 'violin', 'đàn vĩ cầm'],
+    ['W', '/w/', '🐳', 'whale', 'cá voi'],
+    ['X', '/ks/', '📦', 'box', 'cái hộp'],
+    ['Y', '/j/', '💛', 'yellow', 'màu vàng'],
+    ['Z', '/z/', '🦓', 'zebra', 'ngựa vằn']
+  ];
+
+  function renderAlphabetPhonicsHtml() {
+    return `
+      <div class="alpha-wrap">
+        <p class="alpha-sub">${tr('Chạm từng thẻ để nghe phát âm chữ cái &amp; từ ví dụ!', 'Tap any card to hear the letter and example word!')}</p>
+        <div class="alpha-grid">
+          ${ALPHA_PHONICS.map(([ltr, ipa, ico, wd, vi]) => `
+            <button type="button" class="alpha-card" data-alpha-say="${esc(`${ltr}. ${wd}.`)}" aria-label="${esc(`${ltr} ${wd}`)}">
+              <span class="alpha-letter">${esc(ltr)}</span>
+              <span class="alpha-ipa">${esc(ipa)}</span>
+              <span class="alpha-emoji" aria-hidden="true">${ico}</span>
+              <span class="alpha-word">${esc(wd)}</span>
+              <span class="alpha-vi vi-only">${esc(vi)}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function bindAlphabetPhonics(root, speakFn) {
+    if (!root || !speakFn) return;
+    root.querySelectorAll('[data-alpha-say]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        root.querySelectorAll('.alpha-card.playing').forEach((c) => c.classList.remove('playing'));
+        btn.classList.add('playing');
+        speakFn(btn.dataset.alphaSay, btn);
+        setTimeout(() => btn.classList.remove('playing'), 900);
+      });
+    });
+  }
+
+  /* ---- 8. 60-Track Two-Speaker Listening Lab ---- */
+  function renderListeningView(panel, hooks, initialTrackId) {
+    stopAutoPlayer();
+    hooks.stopAudio();
+    document.body.classList.add('home-mode');
+    const tracks = window.ENGLISH_LISTENING_PACK || [];
+    let levelFilter = 'all';
+    let query = '';
+    let activeId = initialTrackId || null;
+    let showTranscript = false;
+    let checkedQuiz = false;
+    let userAns = {};
+    let playIdx = -1;
+    let playStopped = true;
+
+    function stopLines() {
+      playStopped = true;
+      playIdx = -1;
+      hooks.stopAudio();
+      panel.querySelectorAll('.listen-line.active-line').forEach((el) => el.classList.remove('active-line'));
+    }
+
+    function playTrack(track) {
+      stopLines();
+      playStopped = false;
+      let i = 0;
+      function nextLine() {
+        if (playStopped || i >= (track.lines || []).length) {
+          stopLines();
+          return;
+        }
+        playIdx = i;
+        panel.querySelectorAll('.listen-line').forEach((el) => el.classList.remove('active-line'));
+        const curEl = panel.querySelector(`.listen-line[data-li="${i}"]`);
+        if (curEl) curEl.classList.add('active-line');
+        const ln = track.lines[i];
+        i++;
+        if (hooks.speakPromise) {
+          hooks.speakPromise(ln.en, null, ln.role).then(() => { if (!playStopped) setTimeout(nextLine, 260); });
+        } else {
+          hooks.speak(ln.en);
+          const ms = Math.max(1800, Math.min(8000, ln.en.length * 68));
+          setTimeout(nextLine, ms);
+        }
+      }
+      nextLine();
+    }
+
+    function draw() {
+      if (activeId) {
+        const track = tracks.find((t) => t.id === activeId);
+        if (!track) { activeId = null; return draw(); }
+        panel.innerHTML = `
+          <div class="studio-wrap">
+            <div class="card card-blue">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div style="min-width:0;flex:1;">
+                  <span class="badge">${esc(track.level)}</span>
+                  <h2 style="margin:6px 0 4px;">🎧 ${esc(track.title)}</h2>
+                  <p style="margin:0;color:var(--muted);font-size:13.5px;">${esc(tr(track.contextVi || track.contextEn, track.contextEn))}</p>
+                </div>
+                <button type="button" class="btn btn-sm" id="ltBackListBtn">${bi('← Danh sách', 'All Tracks')}</button>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+                <button type="button" class="btn btn-primary" id="ltPlayAllBtn">▶ ${bi('Nghe toàn bộ hội thoại', 'Play Full Dialogue')}</button>
+                <button type="button" class="btn" id="ltStopBtn">⏹ ${bi('Dừng', 'Stop')}</button>
+                <button type="button" class="btn ${showTranscript ? 'btn-orange' : ''}" id="ltToggleSubBtn">📝 ${showTranscript ? bi('Ẩn phụ đề', 'Hide Script') : bi('Hiện phụ đề song ngữ', 'Show Script')}</button>
+              </div>
+            </div>
+
+            ${showTranscript ? `
+              <div class="card">
+                <h3 style="margin:0 0 10px;">${tr('Phụ đề hội thoại (Bấm từng câu để nghe lẻ)', 'Dialogue Script (Tap any line to listen)')}</h3>
+                ${(track.lines || []).map((ln, li) => `
+                  <div class="listen-line ${ln.role === 'male' ? 'male' : 'female'} ${playIdx === li ? 'active-line' : ''}" data-li="${li}">
+                    <button type="button" class="vp-note-speak" data-speak="${esc(ln.en)}" title="Listen">🔊</button>
+                    <div style="min-width:0;flex:1;">
+                      <div><strong>${esc(ln.spk)}:</strong> ${esc(ln.en)}</div>
+                      <div class="vi-only" style="font-size:13px;color:var(--muted);margin-top:2px;">${esc(ln.vi)}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>` : `<div class="card" style="text-align:center;color:var(--muted);font-size:13.5px;">${tr('🙈 Phụ đề đang ẩn để bạn luyện nghe thật! Bấm <strong>Hiện phụ đề song ngữ</strong> khi muốn kiểm tra.', '🙈 Script is hidden for real listening practice! Toggle <strong>Show Script</strong> anytime.')}</div>`}
+
+            <div class="card">
+              <h3 style="margin:0 0 10px;">${tr(`Câu hỏi nghe hiểu (${(track.questions || []).length} câu)`, `Listening Quiz (${(track.questions || []).length} Qs)`)}</h3>
+              ${(track.questions || []).map((qq, qi) => {
+                const uVal = userAns[qi] || '';
+                const isOk = checkedQuiz && String(uVal).trim().toLowerCase() === String(qq.ans).trim().toLowerCase();
+                return `
+                  <div class="listen-q-card">
+                    <div style="display:flex;gap:8px;align-items:flex-start;">
+                      <span class="badge">${esc(qq.level || track.level)}</span>
+                      <div style="font-weight:700;font-size:14.5px;flex:1;">${qi + 1}. ${esc(qq.q)}</div>
+                    </div>
+                    ${qq.kind === 'mcq' ? `
+                      <div style="margin-top:6px;">
+                        ${(qq.options || []).map((op) => {
+                          const cls = checkedQuiz
+                            ? (op.key === qq.ans ? 'correct' : (uVal === op.key ? 'wrong' : ''))
+                            : '';
+                          return `<label class="listen-opt ${cls}"><input type="radio" name="ltq_${qi}" value="${esc(op.key)}" ${uVal === op.key ? 'checked' : ''} data-qi="${qi}"> <span><strong>${esc(op.key)}.</strong> ${esc(op.text)}</span></label>`;
+                        }).join('')}
+                      </div>` : `
+                      <div style="margin-top:8px;">
+                        <input type="text" class="vocab-search" style="width:100%;max-width:340px;" data-gap-qi="${qi}" value="${esc(uVal)}" placeholder="${tr('Gõ đáp án của bạn...', 'Type your answer...')}">
+                      </div>`}
+                    ${checkedQuiz ? `<div style="margin-top:7px;font-size:13px;color:${isOk ? '#15803D' : '#B91C1C'};">${isOk ? '✅ Chính xác!' : `❌ Đáp án đúng: <strong>${esc(qq.ans)}</strong>`} — <span class="vi-only">${esc(qq.exp || '')}</span></div>` : ''}
+                  </div>`;
+              }).join('')}
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;">
+                <button type="button" class="btn btn-primary" id="ltCheckBtn">✅ ${bi('Chấm điểm', 'Check Answers')}</button>
+                <button type="button" class="btn" id="ltResetBtn">🔄 ${bi('Làm lại', 'Reset')}</button>
+                ${checkedQuiz ? (() => {
+                  let score = 0;
+                  (track.questions || []).forEach((qq, qi) => {
+                    if (String(userAns[qi] || '').trim().toLowerCase() === String(qq.ans).trim().toLowerCase()) score++;
+                  });
+                  return `<span class="badge badge-green" style="font-size:14px;">${tr('Điểm:', 'Score:')} ${score} / ${(track.questions || []).length}</span>`;
+                })() : ''}
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('ltBackListBtn').addEventListener('click', () => { stopLines(); activeId = null; checkedQuiz = false; userAns = {}; showTranscript = false; draw(); });
+        document.getElementById('ltPlayAllBtn').addEventListener('click', () => playTrack(track));
+        document.getElementById('ltStopBtn').addEventListener('click', stopLines);
+        document.getElementById('ltToggleSubBtn').addEventListener('click', () => { showTranscript = !showTranscript; draw(); });
+        panel.querySelectorAll('[data-speak]').forEach((b) => b.addEventListener('click', () => hooks.speak(b.dataset.speak, b)));
+        panel.querySelectorAll('[data-qi]').forEach((inp) => inp.addEventListener('change', () => { userAns[Number(inp.dataset.qi)] = inp.value; }));
+        panel.querySelectorAll('[data-gap-qi]').forEach((inp) => inp.addEventListener('input', () => { userAns[Number(inp.dataset.gapQi)] = inp.value; }));
+        document.getElementById('ltCheckBtn').addEventListener('click', () => { checkedQuiz = true; draw(); });
+        document.getElementById('ltResetBtn').addEventListener('click', () => { checkedQuiz = false; userAns = {}; draw(); });
+        return;
+      }
+
+      const levels = ['all', 'A1–A2', 'A2', 'B1', 'B2', 'C1–C2'];
+      const q = query.trim().toLowerCase();
+      const filtered = tracks.filter((t) => {
+        if (levelFilter !== 'all' && t.level !== levelFilter && !(levelFilter === 'B1' && t.level === 'B1–B2')) return false;
+        if (!q) return true;
+        return `${t.title} ${t.topicKey} ${t.contextVi} ${t.contextEn}`.toLowerCase().includes(q);
+      });
+
+      panel.innerHTML = `
+        <div class="studio-wrap">
+          <div class="card card-blue">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div>
+                <h2 style="margin:0 0 4px;">${tr(`🎧 Phòng Luyện Nghe Song Ngữ (${tracks.length} Bài)`, `🎧 Listening Lab (${tracks.length} Tracks)`)}</h2>
+                <p style="margin:0;color:var(--muted);font-size:13.5px;">${tr('Hội thoại 2 giọng đọc kèm 10 câu hỏi trắc nghiệm &amp; điền từ phân cấp (A1 → C2) · Phụ đề ẩn mặc định để luyện nghe thật!', 'Two-speaker dialogues with 10 graded comprehension questions per track.')}</p>
+              </div>
+              <button type="button" class="btn btn-sm" id="ltHomeBtn">${bi('← Trang chủ', 'Home')}</button>
+            </div>
+            <div class="vp-tabs" style="margin-top:10px;">
+              ${levels.map((lv) => `<button type="button" class="vp-tab ${lv === levelFilter ? 'active' : ''}" data-ltlv="${esc(lv)}">${lv === 'all' ? tr('Tất cả', 'All') : esc(lv)}</button>`).join('')}
+            </div>
+            <input type="search" id="ltSearchInp" class="vocab-search" style="margin-top:10px;width:100%;" placeholder="${tr('Tìm bài nghe theo chủ đề (vd: present, passive, email, travel, idioms)...', 'Search listening topic...')}" value="${esc(query)}">
+          </div>
+          <div class="listen-grid">
+            ${filtered.map((t) => `
+              <button type="button" class="listen-card" data-open-track="${esc(t.id)}">
+                <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">
+                  <span class="badge">${esc(t.level)}</span>
+                  <span style="font-size:12px;color:var(--muted);font-weight:700;">${(t.questions || []).length} ${tr('câu hỏi', 'Qs')}</span>
+                </div>
+                <strong style="font-size:15px;color:var(--text);">${esc(t.title)}</strong>
+                <span style="font-size:13px;color:var(--muted);line-height:1.4;">${esc(tr(t.contextVi || t.contextEn, t.contextEn))}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      document.getElementById('ltHomeBtn').addEventListener('click', () => { stopLines(); hooks.onBack(); });
+      panel.querySelectorAll('[data-ltlv]').forEach((b) => b.addEventListener('click', () => { levelFilter = b.dataset.ltlv; draw(); }));
+      const si = document.getElementById('ltSearchInp');
+      if (si) si.addEventListener('input', () => {
+        query = si.value; draw();
+        const nf = document.getElementById('ltSearchInp');
+        if (nf) { nf.focus(); nf.setSelectionRange(nf.value.length, nf.value.length); }
+      });
+      panel.querySelectorAll('[data-open-track]').forEach((b) => b.addEventListener('click', () => {
+        activeId = b.dataset.openTrack; showTranscript = false; checkedQuiz = false; userAns = {}; draw();
+      }));
+    }
     draw();
   }
 
@@ -1299,6 +1557,9 @@
     renderFundamentalsRefView,
     renderVisualPackView,
     renderVisualPackHtml,
+    renderAlphabetPhonicsHtml,
+    bindAlphabetPhonics,
+    renderListeningView,
     openImgLightbox
   };
 })();

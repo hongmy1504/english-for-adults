@@ -25,6 +25,7 @@
 
   function inlineMd(text) {
     return esc(text)
+      .replace(/&lt;br\s*\/?&gt;/gi, '<br>')
       .replace(/`_{3,}`/g, '<span class="blank-line">&nbsp;</span>')
       .replace(/`([^`\n]+)`/g, '<span class="inline-hl">$1</span>')
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
@@ -199,8 +200,8 @@
       <div class="pro-modal">
         <button type="button" class="pro-close" id="proCloseBtn" aria-label="${tr('Đóng', 'Close')}">✕</button>
         <div class="pro-badge-top">${tr('👑 TÀI KHOẢN PRO ĐÃ KÍCH HOẠT', '👑 PRO ACCOUNT ACTIVE')}</div>
-        <h2>${tr('Bạn đã mở khóa trọn bộ 140 Units (A1–C2)!', 'All 140 Units (A1–C2) Unlocked!')}</h2>
-        <p style="color:var(--muted);margin:0 0 14px;">${tr('Toàn bộ 140 bài học, 9.401 từ vựng, 44 âm IPA, 12 thì, 120 động từ bất quy tắc, 10 truyện ngắn song ngữ, 695 bẫy Vietlish và Chứng nhận PNG đều đang mở sẵn cho bạn.', 'All 140 units, 9,401 words, 44 IPA sounds, 12 tenses, 120 irregular verbs, 10 short stories, 695 traps & PNG certificates are unlocked.')}</p>
+        <h2>${tr('Bạn đã mở khóa trọn bộ 150 Units (A1–C2)!', 'All 150 Units (A1–C2) Unlocked!')}</h2>
+        <p style="color:var(--muted);margin:0 0 14px;">${tr('Toàn bộ 150 bài học, 10.222 từ vựng, Bảng chữ cái A–Z, 44 âm IPA, 12 thì, 120 động từ bất quy tắc, 20 truyện ngắn song ngữ, 60 bài nghe, 307 hình nét gốc, câu đố ẩn đáp án và Chứng nhận PNG đều đang mở sẵn cho bạn.', 'All 150 units, 10,222 words, A–Z Phonics, 44 IPA sounds, 12 tenses, 120 irregular verbs, 20 short stories, 60 listening tracks, 307 HD visuals, riddles & PNG certificates are unlocked.')}</p>
         ${c.PDF_BUNDLE_URL ? `<a href="${esc(c.PDF_BUNDLE_URL)}" target="_blank" rel="noopener" class="btn btn-green" style="width:100%;justify-content:center;margin-bottom:10px;">${bi('📥 Tải 12 Sách PDF', 'Download 12 PDFs')}</a>` : ''}
         <div class="feedback-box ok" style="margin-bottom:10px;">${tr('Mã kích hoạt đang dùng:', 'Active license code:')} <strong>${esc((savedLic || {}).code || 'PRO')}</strong>${expiryLabel ? `<br>${tr('Thời hạn:', 'Expires:')} <strong>${esc(expiryLabel)}</strong>` : ''}</div>
         <button type="button" class="btn btn-primary" id="proOkDoneBtn" style="width:100%;justify-content:center;">${bi('Tiếp tục học', 'Continue')}</button>
@@ -211,8 +212,8 @@
         <div class="pro-badge-top">${tr('👑 MỞ KHÓA FULL · TIẾT KIỆM TỚI', '👑 FULL ACCESS · SAVE UP TO')} ${Math.round((1 - (pm0.price / pm0.orig)) * 100)}%</div>
         <h2>${lockedUnitId ? tr(`Unit ${lockedUnitId} nằm trong gói PRO`, `Unit ${lockedUnitId} is part of PRO`) : tr('Chọn gói English for Adults PRO', 'Choose English for Adults PRO')}</h2>
         <ul class="pro-perks">
-          <li>${tr('✅ Mở trọn bộ <strong>140 Units (A1 → C2)</strong> · <strong>9.401 từ vựng</strong> US/UK', '✅ Full <strong>140 Units (A1 → C2)</strong> · <strong>9,401 words</strong> with US/UK audio')}</li>
-          <li>${tr('✅ <strong>10 Truyện ngắn song ngữ</strong> + <strong>Tủ công sở 3s</strong> + <strong>Chấm tự động 60 câu/bài</strong>', '✅ <strong>10 Short Stories</strong> + <strong>3s Phrasebook</strong> + <strong>Auto-grading (60 Qs/unit)</strong>')}</li>
+          <li>${tr('✅ Mở trọn bộ <strong>150 Units (A1 → C2)</strong> · <strong>10.222 từ vựng</strong> US/UK', '✅ Full <strong>150 Units (A1 → C2)</strong> · <strong>10,222 words</strong> with US/UK audio')}</li>
+          <li>${tr('✅ <strong>20 Truyện ngắn song ngữ</strong> + <strong>60 Bài nghe</strong> + <strong>Tủ công sở 3s (174 câu)</strong>', '✅ <strong>20 Short Stories</strong> + <strong>60 Listening Tracks</strong> + <strong>3s Phrasebook (174 lines)</strong>')}</li>
           <li>${tr('✅ <strong>12 Sách PDF chất lượng in (1.618 trang)</strong> + Chứng nhận PNG có tên bạn', '✅ <strong>12 Print-ready PDFs (1,618 pages)</strong> + Personalized PNG Certificates')}</li>
           <li>${tr('✅ Học mọi lúc trên điện thoại (PWA, Offline, Nghe rảnh tay, Dark Mode)', '✅ Study anywhere (PWA, Offline, Hands-Free Audio, Dark Mode)')}</li>
         </ul>
@@ -298,7 +299,7 @@
         const res = await verifyAndActivate(inp.value);
         if (res.ok) {
           const msgPlan = res.lifetime ? 'Trọn đời (Vĩnh viễn) ♾️' : '1 năm (365 ngày)';
-          msg.innerHTML = `<div class="feedback-box ok">🎉 Mở khóa PRO ${msgPlan} thành công! Toàn bộ 140 Units đã sẵn sàng.</div>`;
+          msg.innerHTML = `<div class="feedback-box ok">🎉 Mở khóa PRO ${msgPlan} thành công! Toàn bộ 150 Units đã sẵn sàng.</div>`;
           setTimeout(() => {
             closeModal();
             if (typeof onUnlocked === 'function') onUnlocked();
@@ -442,7 +443,7 @@
             <div class="pro-lock-inline">
               <div style="font-size:28px;">🔒</div>
               <h3 style="margin:6px 0;">${tr('Chuyên mục này dành cho gói PRO', 'This category is included in PRO')}</h3>
-              <p style="color:var(--muted);margin:0 0 12px;">${tr('Mở khóa để dùng toàn bộ 6 tủ tình huống công sở + 140 Units (A1–C2) + 12 cuốn PDF.', 'Unlock all 6 workplace phrasebook tabs + 140 Units (A1–C2) + 12 PDFs.')}</p>
+              <p style="color:var(--muted);margin:0 0 12px;">${tr('Mở khóa để dùng toàn bộ 6 tủ tình huống công sở + 150 Units (A1–C2) + 12 cuốn PDF.', 'Unlock all 6 workplace phrasebook tabs + 150 Units (A1–C2) + 12 PDFs.')}</p>
               <button type="button" class="btn btn-orange" id="csUnlockBtn">${bi('👑 Mở khóa PRO', 'Unlock PRO')}</button>
             </div>
           ` : `
@@ -612,7 +613,7 @@
 
     ctx.fillStyle = '#16A34A';
     ctx.font = '700 26px Segoe UI, sans-serif';
-    ctx.fillText('✓ 140 Units Standard · 9,401 Contextualized Words · A1 → C2', 700, 725);
+    ctx.fillText('✓ 150 Units Standard · 10,222 Contextualized Words · A1 → C2', 700, 725);
 
     ctx.fillStyle = '#64748B';
     ctx.font = '500 20px Segoe UI, sans-serif';
@@ -663,7 +664,7 @@
 
       <div class="card card-orange" style="text-align:center;">
         <h3 style="margin:0 0 6px;">${tr('🌟 Chứng nhận Toàn khóa English for Adults (A1 → C2)', '🌟 Full Course Certificate (A1 → C2)')}</h3>
-        <p style="margin:0 0 12px;color:var(--muted);font-size:13.5px;">${tr('Ghi nhận hành trình chinh phục trọn bộ 140 Units &amp; 9.401 từ vựng.', 'Celebrating completion of all 140 Units &amp; 9,401 words.')}</p>
+        <p style="margin:0 0 12px;color:var(--muted);font-size:13.5px;">${tr('Ghi nhận hành trình chinh phục trọn bộ 150 Units &amp; 10.222 từ vựng.', 'Celebrating completion of all 150 Units &amp; 10,222 words.')}</p>
         <button type="button" class="btn btn-orange" id="dlFullCertBtn">${bi('🏆 Tải chứng nhận Toàn khóa (PNG)', 'Full Certificate PNG')}</button>
       </div>
     `;
@@ -684,7 +685,7 @@
     document.getElementById('dlFullCertBtn').addEventListener('click', () => {
       if (!isProUnlocked()) { openUpgradeModal(null, () => hooks.onProChange()); return; }
       const nm = nameInp.value.trim() || 'Học viên English for Adults';
-      downloadDiplomaPng(nm, 'Đã hoàn thành trọn bộ English for Adults (A1 → C2)', `Đã học ${Object.keys(completed).filter(k => completed[k]).length}/140 bài · ${masteredWords.toLocaleString()} từ vựng đã thuộc`);
+      downloadDiplomaPng(nm, 'Đã hoàn thành trọn bộ English for Adults (A1 → C2)', `Đã học ${Object.keys(completed).filter(k => completed[k]).length}/150 bài · ${masteredWords.toLocaleString()} từ vựng đã thuộc`);
     });
   }
 
