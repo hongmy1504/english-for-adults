@@ -1331,7 +1331,7 @@
         <p class="alpha-sub">${tr('Chạm từng thẻ để nghe phát âm chữ cái &amp; từ ví dụ!', 'Tap any card to hear the letter and example word!')}</p>
         <div class="alpha-grid">
           ${ALPHA_PHONICS.map(([ltr, ipa, ico, wd, vi]) => `
-            <button type="button" class="alpha-card" data-alpha-say="${esc(`${ltr}. ${wd}.`)}" aria-label="${esc(`${ltr} ${wd}`)}">
+            <button type="button" class="alpha-card" data-alpha-say="${esc(`Letter ${ltr}, ${wd}`)}" aria-label="${esc(`${ltr} ${wd}`)}">
               <span class="alpha-letter">${esc(ltr)}</span>
               <span class="alpha-ipa">${esc(ipa)}</span>
               <span class="alpha-emoji" aria-hidden="true">${ico}</span>
