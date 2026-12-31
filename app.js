@@ -43,6 +43,7 @@
   let vocabMapOpen = true;
   let homeToolsOpen = false;
   let showDiagVi = false;
+  let blindListenMode = false;
   let showReadVi = false;
   let learnDeckMode = true;
   let learnCardIdx = 0;
@@ -3263,6 +3264,7 @@
               <option value="all">${tr('🎭 Nghe cả 2 vai', '🎭 Listen to Both')}</option>
               ${speakers.map(sp => `<option value="${esc(sp)}">${tr('🎭 Tôi đóng vai', '🎭 I play')} ${esc(sp)}</option>`).join('')}
             </select>
+            <button type="button" class="btn btn-sm ${blindListenMode ? 'btn-orange' : ''}" id="toggleBlindListenBtn">${blindListenMode ? bi('👁️ Hiện chữ đối chiếu', 'Show Text') : bi('🙈 Ẩn chữ luyện nghe', 'Hide Text')}</button>
             <button type="button" class="btn btn-sm btn-primary" id="playFullDialogueBtn">${bi('▶ Nghe hội thoại', 'Play')}</button>
             <button type="button" class="btn btn-sm btn-orange hidden" id="stopDialogueBtn">${bi('⏹ Dừng', 'Stop')}</button>
             <span class="shadow-checks">${tr('Đọc đuổi:', 'Shadow:')}
@@ -3278,7 +3280,7 @@
           <span style="font-size:12px;color:var(--muted);">${tr('Lưu ngay trên máy, 0 phí API.', 'Saved locally in your browser.')}</span>
         </div>
 
-        <div class="dialogue-bubbles">
+        <div class="dialogue-bubbles ${blindListenMode ? 'blind-listen-on' : ''}">
           ${(u.dialogue || []).map((t, i) => {
             const spIdx = speakers.indexOf(t.speaker);
             const cls = spIdx === 1 ? 'alt' : spIdx >= 2 ? 'third' : '';
@@ -3315,6 +3317,7 @@
           </div>
         </div>
         ${u.readingNote ? `<blockquote class="vi-only" style="margin:0 0 12px;padding:10px 14px;background:var(--blue-soft);border-left:3px solid var(--blue);border-radius:10px;font-size:13.5px;">${inlineMd(u.readingNote)}</blockquote>` : ''}
+        <div class="reading-wrap ${blindListenMode ? 'blind-listen-on' : ''}">
         ${(() => {
           const allSents = allReadEn;
           if (!allSents.length) return '';
@@ -3361,6 +3364,7 @@
             </div>
           `;
         })()}
+        </div>
 
         <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
           ${rEn ? `<button type="button" class="btn btn-sm btn-green" id="toggleReadTransBtn">${showReadVi ? bi('Ẩn bản dịch', 'Hide') : bi(hasLineByLineRead ? '🇻🇳 Dịch từng câu' : 'Xem bản dịch', 'VI Trans')}</button>` : ''}
@@ -3419,6 +3423,13 @@
     });
     recStopBtn.addEventListener('click', stopRecording);
 
+    const blBtn = document.getElementById('toggleBlindListenBtn');
+    if (blBtn) blBtn.addEventListener('click', () => { blindListenMode = !blindListenMode; renderDialogueTab(panel, u); });
+    if (blindListenMode) {
+      panel.querySelectorAll('.bubble-text, .bubble-vi, .reading-sent, .reading-bi-vi, .reading-focus-sent, .reading-focus-vi').forEach(el => {
+        el.addEventListener('click', () => el.classList.toggle('peeked'));
+      });
+    }
     const rmBtn = document.getElementById('toggleReadModeBtn');
     if (rmBtn) rmBtn.addEventListener('click', () => { stopSpeaking(); readingFocusMode = !readingFocusMode; renderDialogueTab(panel, u); });
     const pfBtn = document.getElementById('playFocusSentBtn');

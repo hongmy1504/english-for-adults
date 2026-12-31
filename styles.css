@@ -3480,3 +3480,25 @@ body.dark-mode .vp-group-card { background: #24211E; border-color: #3E3933; }
 body.dark-mode .vp-vocab-banner { background: #2F2318; border-color: #5C3820; color: #FFEDD5; }
 body.dark-mode .vp-note-chip { background: #2D2925; border-color: #443E38; color: #F5EFE6; }
 body.dark-mode .vp-note-chip.plain { background: #1E293B; border-color: #334155; color: #DBEAFE; }
+
+/* ===== Blind Listening Mode (Hide Text to Listen) ===== */
+.blind-listen-on .bubble-text,
+.blind-listen-on .bubble-vi,
+.blind-listen-on .reading-sent,
+.blind-listen-on .reading-bi-vi,
+.blind-listen-on .reading-focus-sent,
+.blind-listen-on .reading-focus-vi {
+  filter: blur(7px);
+  user-select: none;
+  cursor: pointer;
+  transition: filter 0.18s ease;
+}
+.blind-listen-on .bubble-text.peeked,
+.blind-listen-on .bubble-vi.peeked,
+.blind-listen-on .reading-sent.peeked,
+.blind-listen-on .reading-bi-vi.peeked,
+.blind-listen-on .reading-focus-sent.peeked,
+.blind-listen-on .reading-focus-vi.peeked {
+  filter: none;
+  user-select: text;
+}
